@@ -191,7 +191,7 @@
             <div class="summary-panel summary-panel-success" id="successRatePanel">
                 <div class="summary-panel-header">
                     <span class="summary-panel-title">Stat-Sig Rate</span>
-                    <span class="summary-panel-subtitle">Significant on each test’s own hypothesis</span>
+                    <span class="summary-panel-subtitle">Tests that reached significance</span>
                 </div>
                 <div class="summary-metric-value" id="successRateValue"></div>
                 <div class="summary-metric-median"><span id="successCountValue"></span></div>
@@ -200,10 +200,20 @@
             <div class="summary-panel summary-panel-fpr" id="fprPanel">
                 <div class="summary-panel-header">
                     <span class="summary-panel-title">False Positive Risk</span>
-                    <span class="summary-panel-subtitle">Probability that a sig. result is a false positive</span>
+                    <span class="summary-panel-subtitle">Chance a sig. win is false, at 80% power</span>
                 </div>
                 <div class="summary-metric-value" id="fprValue"></div>
                 <div class="summary-metric-median"><span id="fprCountValue"></span></div>
+            </div>
+            <!-- Shown only when the data records ship decisions (see updateSummaryBar). -->
+            <div class="summary-divider" id="shippedUnbackedDivider"></div>
+            <div class="summary-panel summary-panel-stat" id="shippedUnbackedPanel">
+                <div class="summary-panel-header">
+                    <span class="summary-panel-title">Ad-hoc Ships</span>
+                    <span class="summary-panel-subtitle">Shipped tests that weren&rsquo;t significant</span>
+                </div>
+                <div class="summary-metric-value" id="shippedUnbackedValue"></div>
+                <div class="summary-metric-median"><span id="shippedUnbackedCountValue"></span></div>
             </div>
             <div class="summary-divider"></div>
             <div class="summary-panel summary-panel-stat">
@@ -234,6 +244,15 @@
                 </div>
                 <div class="summary-metric-value" id="medianMdeAt80Value"></div>
                 <div class="summary-metric-median"><span id="medianMdeCountValue"></span></div>
+            </div>
+            <div class="summary-divider"></div>
+            <div class="summary-panel summary-panel-stat" id="missRatePanel">
+                <div class="summary-panel-header">
+                    <span class="summary-panel-title">Miss Rate</span>
+                    <span class="summary-panel-subtitle" id="missRateSubtitle">Real effects of the MDE these tests would miss</span>
+                </div>
+                <div class="summary-metric-value" id="missRateValue"></div>
+                <div class="summary-metric-median"><span id="missRateCountValue"></span></div>
             </div>
         </div>
 
@@ -297,10 +316,10 @@
             </button>
             <button class="tab" data-tab="segments">
                 <span class="tab-icon-wrap">
-                    <img src="images/iconSupriseSegment.png" data-default="images/iconSupriseSegment.png" data-selected="images/iconSupriseSegment_Sel.png" alt="Interesting Segments" class="tab-icon">
+                    <img src="images/iconSupriseSegment.png" data-default="images/iconSupriseSegment.png" data-selected="images/iconSupriseSegment_Sel.png" alt="Curious Segments" class="tab-icon">
                     <span class="tab-count-badge" data-count-for="segments" style="display: none;">0</span>
                 </span>
-                <span class="tab-label">Interesting Segments</span>
+                <span class="tab-label">Curious Segments</span>
             </button>
             <button class="tab" data-tab="patterns">
                 <span class="tab-icon-wrap">
@@ -348,7 +367,7 @@
 
             <!-- Export tab: ways to share the list. -->
             <div id="rerunSharePanel" class="tab-params-panel">
-                <button type="button" id="shareCopyBtn" class="share-btn share-btn-primary" data-tip="Copy the list with formatting and links, to paste into a doc, email or chat.">Copy</button>
+                <button type="button" id="shareCopyBtn" class="share-btn" data-tip="Copy the list with formatting and links, to paste into a doc, email or chat.">Copy</button>
                 <button type="button" id="shareMarkdownBtn" class="share-btn" data-tip="Copy the list as Markdown, for GitHub, Notion or a ticket.">Copy Markdown</button>
                 <button type="button" id="shareHtmlBtn" class="share-btn" data-tip="One file that looks like this page, icons included. Opens in any browser, so it can be attached or sent as is.">Download HTML</button>
                 <button type="button" id="sharePrintBtn" class="share-btn" data-tip="Print just this list, or choose “Save as PDF” in the print dialog.">Print / PDF</button>
@@ -456,7 +475,6 @@
             return document.getElementById('powerMethodSelect')?.value || 'reported';
         }
 
-        // Both sequential lenses cut p-values at their own SEQUENTIAL_ALPHA.
         function isSequentialLens(method = getPowerMethod()) {
             return method === 'sequential' || method === 'group';
         }
@@ -473,10 +491,10 @@
                 || (e.additionalComparisons || []).some(c => isPValue(c.pvalue)));
         }
 
-        // Significance threshold for the P-val columns (fixed horizon only)
-        // and the False Positive Risk calculation -- see pvalueCell and
-        // updateSummaryBar. The sequential modes keep their own fixed
-        // SEQUENTIAL_ALPHA, out of scope for this control.
+        // Significance threshold for the P-val columns, power under every
+        // method (the Power column, the sensitivity bars, Median MDE, Miss
+        // Rate; the sequential designs are built at it) and the summary's win
+        // rules -- see pvalueCell, calculateStatsForItem and updateSummaryBar.
         function getSelectedAlpha() {
             const value = parseFloat(document.getElementById('alphaInput')?.value);
             return value > 0 && value < 1 ? value : 0.05;
@@ -559,8 +577,8 @@
             const secondaryCV = item.secondaryCV ?? parent?.secondaryCV ?? null;
             const power = sequential
                 ? recalculateSequentialPower(item.sampleSize, item.primaryMetricType, mde, baseRate, primaryCV, sequential,
-                    runDays || SEQUENTIAL_DEFAULT_PEEKS)
-                : recalculatePower(item.sampleSize, item.primaryMetricType, mde, baseRate, primaryCV);
+                    runDays || SEQUENTIAL_DEFAULT_PEEKS, getSelectedAlpha())
+                : recalculatePower(item.sampleSize, item.primaryMetricType, mde, baseRate, primaryCV, getSelectedAlpha());
 
             // Bonferroni for tests with several variants: each comparison
             // against control is one of `arms`, so a p-value Rerun computes
@@ -885,11 +903,9 @@
 
         // Maps a p-value onto the same 0-100 red-orange-green scale as the
         // power badge, so both columns read consistently: p == alpha lands at
-        // the 50% (orange) boundary rather than an arbitrary point. Fixed
-        // horizon cuts at the header's Alpha input; the sequential modes keep
-        // their own fixed SEQUENTIAL_ALPHA (p <= alpha is the stopping rule the
-        // design was built for -- see stats-utils.js).
-        const SEQUENTIAL_ALPHA = 0.05;
+        // the 50% (orange) boundary rather than an arbitrary point. Every
+        // method cuts at the header's Alpha input (for the sequential modes,
+        // p <= alpha is the stopping rule their design is built at).
         function pvalueStrength(pvalue, alpha) {
             if (pvalue <= alpha) {
                 // Below the threshold: 50-100%, p=0 -> 100%, p=alpha -> 50%.
@@ -926,7 +942,7 @@
         // `missingReason`: why the platform gave no p-value, shown with an estimate.
         function pvalueCell(colClass, pvalue, estimated, d = null, correction = null, missingReason = null) {
             if (pvalue == null) return `<td class="${colClass} pvalue"></td>`;
-            const alpha = isSequentialLens() ? SEQUENTIAL_ALPHA : getSelectedAlpha();
+            const alpha = getSelectedAlpha();
             const color = sensitivityColor(pvalueStrength(pvalue, alpha));
             const hypothesis = d?.hypothesis && d.hypothesis !== 'two-sided' ? d.hypothesis : null;
             const marginSource = d?.niMargin > 0 ? 'the test’s own margin' : 'the MDE input';
@@ -1219,6 +1235,7 @@
             `Setting: mixing ratio r = ${SEQUENTIAL_MSPRT_R.toFixed(1)}, tuned to an effect the test is 80%-powered for: (1.96 + 0.84)². p < 0.05 then needs z ≈ 3.03 (fixed horizon: 1.96). Any r from about 5 to 10 gives z ≈ 3.0–3.1.`,
             'Method: the always-valid mSPRT of Johari, Pekelis & Walsh (after Robbins 1970), with a fixed mixing ratio so the cut-off doesn’t depend on sample size.',
             'Tests with several variants: each p-value × the number of comparisons with control (Bonferroni), as platforms do.',
+            'Alpha: the header’s Alpha input is the boundary (always-valid p < alpha at any check) and the power; the mixing ratio stays fixed, so p-values don’t change with it.',
             'Judged on the final numbers only. Platforms report the lowest p reached during a test and may reduce variance with CUPED, so their own (As reported) p-values can be lower.',
             `Power: calculated exactly for a test checked once a day over its run (${SEQUENTIAL_DEFAULT_PEEKS} checks when the dates are missing). Being valid at every check costs about 1.6–1.8× the fixed-horizon sample for the same power.`
         ].join('\n\n');
@@ -1236,6 +1253,7 @@
         const GROUP_NOTES = [
             `Group sequential recalculates every test as if it had been run with ${SequentialDesign.LOOKS} planned, evenly spaced looks, stopping early on a clear win or loss, or for futility.`,
             `Boundaries: Lan-DeMets alpha spending with the Kim-DeMets (α/2)·t³ function on each side; futility by beta spending (Pampallona et al.), non-binding, so it never adds false wins. p < 0.05 at the last look needs z ≈ ${GROUP_FINAL_Z.toFixed(2)} (fixed horizon: 1.96).`,
+            'Alpha: the design is built at the header’s Alpha input (spent across the looks), which sets the boundaries and the power; the p-value doesn’t change with it.',
             'P-value: the repeated p-value at the last look (Jennison & Turnbull), the smallest α whose design would reject with the final z. Judged on the final numbers only, read as the last look.',
             'Tests with several variants: each p-value × the number of comparisons with control (Bonferroni), as platforms do.',
             `Power: calculated exactly for the ${SequentialDesign.LOOKS}-look design at the test's sample size. It costs about 1.1× the fixed-horizon sample for the same power.`
@@ -1559,7 +1577,7 @@
                 }
             },
             segments: {
-                title: 'Your "Interesting Segments"',
+                title: 'Your "Curious Segments"',
                 subtitle: 'Discover subsegments or heterogeneous treatment effects that are worth replicating.'
             },
             patterns: {
@@ -2348,7 +2366,7 @@
             'big-losers': 'Promising Losers',
             'false-pos': 'Too Good To Be True',
             'false-neg': 'Too Good To Be False',
-            segments: 'Interesting Segments',
+            segments: 'Curious Segments',
             patterns: 'Find Patterns',
             custom: 'Custom'
         };
@@ -6711,7 +6729,8 @@ ${rerunExportCss()}
         const SUMMARY_FIELDS = [
             'sensitivityThresholds', 'successRateValue',
             'fprValue', 'successCountValue', 'medianEffectValue', 'medianMdeAt80Value',
-            'fprCountValue', 'medianEffectCountValue', 'medianMdeCountValue'
+            'fprCountValue', 'medianEffectCountValue', 'medianMdeCountValue', 'missRateValue', 'missRateCountValue',
+            'shippedUnbackedValue', 'shippedUnbackedCountValue'
         ];
 
         // Writes one summary figure and its colour band. `bands` is read in order
@@ -6760,7 +6779,14 @@ ${rerunExportCss()}
             // Power needs a continuous metric's spread (primaryCV); tests
             // without it can't be judged, so they're left out rather than
             // counted as underpowered.
-            const powerAt = (exp, mde) => recalculatePower(exp.sampleSize, exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV);
+            // Power as the Power column reads it, so the bars, Median MDE and
+            // Miss Rate follow Method: the test's sequential lens (mSPRT checks
+            // or 5 looks) when it has one, else fixed horizon; all at the
+            // Alpha input.
+            const powerAt = (exp, mde) => exp.sequentialLens
+                ? recalculateSequentialPower(exp.sampleSize, exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV,
+                    exp.sequentialLens, exp.powerPeeks || SEQUENTIAL_DEFAULT_PEEKS, ALPHA)
+                : recalculatePower(exp.sampleSize, exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV, ALPHA);
             const sized = experiments.filter(exp => powerAt(exp, 10) !== null);
             // % of experiments powered at a given MDE
             const poweredPctAt = mde => sized.length
@@ -6869,6 +6895,30 @@ ${rerunExportCss()}
                     : formatMde(medianMdeAt80), { bands: [[true, medianMdeBand]] });
             }
 
+            // Miss Rate: if every change had a real effect of the MDE input, the
+            // share these tests would still call non-significant -- the false
+            // negative rate (β = 1 − power), averaged so the count line is the
+            // same sum. Sample sizes (and Method) only, like the bars: no guess
+            // at how many changes really worked.
+            document.getElementById('missRateSubtitle').textContent = `Real ${selectedMde}% effects these tests would miss`;
+            const misses = sized.map(exp => 1 - powerAt(exp, selectedMde) / 100); // power is a %
+            const missPanel = document.getElementById('missRatePanel');
+            if (!misses.length) {
+                writeSummaryStat('missRateValue', '—', { className: 'summary-metric-value summary-metric-empty' });
+                writeSummaryStat('missRateCountValue', null, { className: COUNT_CLASS });
+                delete missPanel.dataset.tip;
+            } else {
+                const missRate = Math.round(100 * misses.reduce((a, b) => a + b, 0) / misses.length);
+                const missed = Math.round(misses.reduce((a, b) => a + b, 0));
+                writeSummaryStat('missRateValue', missRate + '%', {
+                    bands: [[missRate > 50, 'metric-danger'], [missRate > 20, 'metric-warning'], [true, 'metric-good']]
+                });
+                writeSummaryStat('missRateCountValue', `~${missed} of ${sized.length} test${sized.length === 1 ? '' : 's'}`, { className: COUNT_CLASS });
+                missPanel.dataset.tip = `If every change had a real ${selectedMde}% effect, the share of tests that would still come out non-significant: the false negative rate (β = 1 − power), averaged across tests. It doesn’t say how many tests actually hid a real effect.
+
+Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effects and lets more false ones through.`;
+            }
+
             const isSuccess = exp => exp.primaryMetric > 0 && exp.pvalue !== null && exp.pvalue < ALPHA;
             // FPR counts only tests that were trying to win: a non-inferiority
             // test's goal was "no worse", so it is neither a win nor a loss there.
@@ -6916,13 +6966,22 @@ ${rerunExportCss()}
                 : `${sequentialCount} test${sequentialCount === 1 ? '' : 's'} read as sequential (by design, or with no method recorded), where α is only an upper bound on false wins`);
             if (estimatedCount) approxReasons.push(`${estimatedCount} p-value${estimatedCount === 1 ? '' : 's'} estimated because the platform reported none`);
             const approximate = approxReasons.length > 0;
-            if (fprPanel) {
-                if (approximate) fprPanel.dataset.tip = `Approximate: ${approxReasons.join('; ')}. Power is assumed at 80%.`;
-                else delete fprPanel.dataset.tip;
-            }
             const ASSUMED_POWER = 0.8;
             const overallSuccessCount = winTests.filter(isSuccess).length;
             const winRate = winTests.length ? overallSuccessCount / winTests.length : 0;
+            // A floor, not an estimate: 80% is what planned tests would have.
+            // These tests' own power at the MDE input is usually far lower,
+            // and lower power means more of the wins are false. Their own
+            // power can't stand in: when it's below the win rate, the
+            // formula's π passes 100% and FPR reads 0.
+            const meanPowerAtMde = misses.length ? 1 - misses.reduce((a, b) => a + b, 0) / misses.length : null;
+            if (fprPanel) {
+                const tip = ['A lower bound: Kohavi & Chen’s False Positive Risk, assuming every test had 80% power. With less power, more of the wins are false, so the real risk is higher.'];
+                if (medianMdeAt80 !== null) tip.push(`These tests’ median MDE is ${medianMdeAt80 >= MDE_SEARCH_MAX ? `over ${MDE_SEARCH_MAX}%` : formatMde(medianMdeAt80)}, so at a ${selectedMde}% effect their average power is ${Math.round((meanPowerAtMde ?? 0) * 100)}%, not 80%.`);
+                if (meanPowerAtMde !== null && overallSuccessCount && winRate > meanPowerAtMde) tip.push(`${Math.round(winRate * 100)}% of tests won, more than that power could produce: a sign of flukes, lenient p-values (peeking, Bayesian), or effects much larger than ${selectedMde}%.`);
+                if (approximate) tip.push(`Also approximate: ${approxReasons.join('; ')}.`);
+                fprPanel.dataset.tip = tip.join('\n\n');
+            }
             const alphaPos = ALPHA / 2;
             if (overallSuccessCount === 0) {
                 writeSummaryStat('fprValue', null);
@@ -6932,10 +6991,37 @@ ${rerunExportCss()}
                 const pi = Math.min(1, Math.max(0, (winRate - alphaPos) / (ASSUMED_POWER - alphaPos)));
                 const fpr = (alphaPos * (1 - pi)) / (alphaPos * (1 - pi) + ASSUMED_POWER * pi);
                 const fprPct = Math.round(fpr * 100);
-                writeSummaryStat('fprValue', (approximate ? '≈' : '') + fprPct + '%', {
-                    bands: [[fprPct <= 20, 'metric-good'], [fprPct <= 50, 'metric-warning'],
-                            [true, 'metric-danger']]
+                // "≥": a floor. Never green, since a floor can't say risk is low.
+                writeSummaryStat('fprValue', '≥' + fprPct + '%', {
+                    bands: [[fprPct > 50, 'metric-danger'], [fprPct > 20, 'metric-warning']]
                 });
+            }
+
+            // Ad-hoc Ships: what the team actually did. FPR above
+            // assumes only significant wins ship; many teams ship whatever is
+            // ahead. This counts shipped tests whose primary result wasn't
+            // significant on its own hypothesis (same rule as Stat-Sig Rate,
+            // under the current Method and Alpha). A plain count, no model.
+            // Hidden when no test records a ship decision.
+            const shipped = experiments.filter(exp => exp.decision === 'Shipped');
+            const isSignificant = exp => exp.hypothesis === 'non-inferiority'
+                ? exp.pvalue != null && exp.pvalue < ALPHA
+                : isSuccess(exp);
+            const unbacked = shipped.filter(exp => !isSignificant(exp));
+            const shipPanel = document.getElementById('shippedUnbackedPanel');
+            const showShip = shipped.length > 0;
+            shipPanel.style.display = showShip ? '' : 'none';
+            document.getElementById('shippedUnbackedDivider').style.display = showShip ? '' : 'none';
+            if (showShip) {
+                const pct = Math.round(100 * unbacked.length / shipped.length);
+                writeSummaryStat('shippedUnbackedValue', pct + '%', {
+                    bands: [[pct > 50, 'metric-danger'], [pct > 20, 'metric-warning'], [true, 'metric-good']]
+                });
+                writeSummaryStat('shippedUnbackedCountValue', `${unbacked.length} of ${shipped.length} shipped`, { className: COUNT_CLASS });
+                const behind = unbacked.filter(exp => Number(exp.primaryMetric) <= 0).length;
+                shipPanel.dataset.tip = `Shipped tests whose primary result wasn’t significant (p ≥ ${ALPHA}, or for a non-inferiority test, not shown to be no worse), under the current Method.`
+                    + (behind ? ` ${behind} of them were behind control.` : '')
+                    + '\n\nFalse Positive Risk assumes only significant wins ship. When many tests ship without that, the real share of false wins is higher than it shows.';
             }
 
             // 4. Median Impact: the primary effect across every test with one

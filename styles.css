@@ -424,6 +424,46 @@ h1 {
     flex-basis: 62px;
 }
 
+/* Export reads as Rerun's companion: a bigger icon than the scenario tabs',
+   with the same tight label gap, and set so both labels share a line
+   (Rerun's label sits at -5px + 62px + 4px; this one at 5px + 52px + 4px). */
+.tab[data-tab="rerun-export"] {
+    gap: 4px;
+}
+
+.tab[data-tab="rerun-export"] .tab-icon-wrap {
+    margin-top: 5px;
+}
+
+.tab[data-tab="rerun-export"] .tab-icon {
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
+}
+
+/* And closer to it, as a pair: less padding on the sides they share. Only at
+   full width -- narrower, the tabs share the width evenly with less padding. */
+@media (min-width: 1441px) {
+    .tab[data-tab="rerun"] {
+        padding-right: 14px;
+    }
+
+    .tab[data-tab="rerun-export"] {
+        padding-left: 14px;
+    }
+}
+
+/* Narrower, the scenario tabs share the width evenly; these two keep their
+   own width instead, so they stay together. */
+@media (max-width: 1440px) {
+    .tab[data-tab="rerun"],
+    .tab[data-tab="rerun-export"] {
+        flex: 0 0 auto;
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+
 /* Anchor for a count badge sitting on an icon. Shared by the Rerun tab's icon
    and the scenario tabs'; both position a badge against their own corner. */
 .rerun-icon-wrap,
@@ -2871,7 +2911,7 @@ tr.row-declined td.signal-on::before {
 .summary-sensitivity-thresholds {
     display: flex;
     align-items: flex-end;
-    gap: 10px;
+    gap: 4px;
     /* One column's height (32px bar area + 16px label row), reserved even when
        there is no data to chart, so the bar -- and the tabs below it -- don't
        jump when switching to a tab with nothing to summarise. */
@@ -2932,7 +2972,7 @@ tr.row-declined td.signal-on::before {
 }
 
 .summary-threshold-column {
-    width: 40px;
+    width: 34px;
     flex-shrink: 0;
     display: grid;
     /* Must match .summary-threshold-bararea's own height -- this grid track
@@ -3101,11 +3141,11 @@ tr.row-declined td.signal-on::before {
     }
 
     .summary-sensitivity-thresholds {
-        gap: 8px;
+        gap: 4px;
     }
 
     .summary-threshold-column {
-        width: 36px;
+        width: 32px;
     }
 
     /* One row, always: a wrapped strip leaves the active tab cut off from
@@ -3178,11 +3218,11 @@ tr.row-declined td.signal-on::before {
     }
 
     .summary-sensitivity-thresholds {
-        gap: 6px;
+        gap: 3px;
     }
 
     .summary-threshold-column {
-        width: 32px;
+        width: 30px;
     }
 
     .summary-metric-value {
@@ -3508,15 +3548,6 @@ tr.row-declined td.signal-on::before {
 
 .share-btn:hover {
     background-color: var(--hover-blue);
-}
-
-.share-btn-primary {
-    color: #fff;
-    background-color: var(--accent);
-}
-
-.share-btn-primary:hover {
-    background-color: var(--accent-dark);
 }
 
 .share-btn:disabled {

@@ -309,29 +309,31 @@ function sequentialPFromZ(z, sequential) {
 
 /**
  * Power of a sequential test whose maximum sample is this sample size, at
- * the same MDE and alpha 0.05 as recalculatePower: the fixed-horizon power
- * gives the expected z at the end (theta = z(1 - 0.05/2) + z(power)), and the
- * sequential design's power at that theta is calculated exactly (as in the
- * changeandmeasure power planner).
+ * the same MDE as recalculatePower: the fixed-horizon power at 0.05 gives the
+ * expected z at the end (theta = z(1 - 0.05/2) + z(power), which doesn't
+ * depend on alpha), and the power of the sequential design built at `alpha`
+ * (two-sided, the header's Alpha input) at that theta is calculated exactly
+ * (as in the changeandmeasure power planner).
  *   - 'msprt': always-valid test checked `peeks` times, evenly spaced (one a
  *     day over the test's run); it costs about 1.6-1.8x the fixed-horizon
  *     sample for the same power.
  *   - 'group': 5 evenly spaced looks (about 1.1x).
  * @param {string} sequential - 'msprt' | 'group'
  * @param {number} peeks - mSPRT only: how many times the test was checked
+ * @param {number} alpha - Two-sided alpha the design is built at (default 0.05)
  * @returns {number|null} Power as a rounded percentage
  */
-const SEQUENTIAL_POWER_ALPHA = 0.05;
+const SEQUENTIAL_POWER_ALPHA = 0.05;   // Reference alpha for backing theta out of fixed power
 const SEQUENTIAL_DEFAULT_PEEKS = 30;   // mSPRT checks when the run length is unknown
 
 function recalculateSequentialPower(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null,
-        sequential = 'msprt', peeks = SEQUENTIAL_DEFAULT_PEEKS) {
+        sequential = 'msprt', peeks = SEQUENTIAL_DEFAULT_PEEKS, alpha = 0.05) {
     const fixed = fixedPowerFraction(totalSampleSize, metricType, relativeMDE, baselineRate, cv);
     if (fixed === null) return null;
     const theta = getZScore(1 - SEQUENTIAL_POWER_ALPHA / 2) + getZScore(Math.min(0.9999, Math.max(0.0001, fixed)));
     const power = sequential === 'group'
-        ? SequentialDesign.powerAt(SequentialDesign.get(SEQUENTIAL_POWER_ALPHA), theta)
-        : AlwaysValidDesign.powerAt(AlwaysValidDesign.get(SEQUENTIAL_POWER_ALPHA, Math.max(1, peeks || SEQUENTIAL_DEFAULT_PEEKS)), theta);
+        ? SequentialDesign.powerAt(SequentialDesign.get(alpha), theta)
+        : AlwaysValidDesign.powerAt(AlwaysValidDesign.get(alpha, Math.max(1, peeks || SEQUENTIAL_DEFAULT_PEEKS)), theta);
     return Math.round(Math.max(0, Math.min(1, power)) * 100);
 }
 
@@ -388,7 +390,8 @@ function typeS(power, alpha = 0.05) {
 }
 
 // Fixed-horizon power as a decimal (0-1), unrounded; null when it can't be calculated.
-function fixedPowerFraction(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null) {
+// `alpha` is two-sided (the header's Alpha input).
+function fixedPowerFraction(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null, alpha = 0.05) {
     if (!totalSampleSize || totalSampleSize <= 0) return null;
     if (!hasSpread(metricType, cv, baselineRate)) return null;
 
@@ -397,15 +400,15 @@ function fixedPowerFraction(totalSampleSize, metricType, relativeMDE = 2, baseli
     if (metricType === 'binary') {
         const p1 = baselineRate / 100;
         const p2 = p1 * (1 + relativeMDE / 100);
-        return calculateBinaryPower(perArm, p1, p2);
+        return calculateBinaryPower(perArm, p1, p2, alpha);
     }
     // Continuous: the relative MDE in standard deviations (Cohen's d),
     // using the metric's own coefficient of variation.
     const effectSize = (relativeMDE / 100) / cv;
-    return calculateContinuousPower(perArm, effectSize);
+    return calculateContinuousPower(perArm, effectSize, alpha);
 }
 
-function recalculatePower(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null) {
-    const power = fixedPowerFraction(totalSampleSize, metricType, relativeMDE, baselineRate, cv);
+function recalculatePower(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null, alpha = 0.05) {
+    const power = fixedPowerFraction(totalSampleSize, metricType, relativeMDE, baselineRate, cv, alpha);
     return power === null ? null : Math.round(power * 100);
 }
