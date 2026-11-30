@@ -71,18 +71,30 @@ const PostHogMapper = {
         }
     },
 
-    // Every page of one project's experiment list.
+    // Every page of one project's experiment list, archived ones included:
+    // PostHog's list can leave archived experiments out by default, and a
+    // finished test that was archived (tidied away) still has real results.
     async listProject(host, projectId, apiKey) {
-        const all = [];
-        let path = `/api/projects/${projectId}/experiments/?limit=100`;
-        while (path) {
-            const page = await this.request(host, path, apiKey);
-            all.push(...(page.results || []));
-            // `next` is absolute; keep only the path so the host stays ours.
-            path = page.next ? new URL(page.next).pathname + new URL(page.next).search : null;
+        const listAll = async query => {
+            const all = [];
+            let path = `/api/projects/${projectId}/experiments/?limit=100${query}`;
+            while (path) {
+                const page = await this.request(host, path, apiKey);
+                all.push(...(page.results || []));
+                // `next` is absolute; keep only the path so the host stays ours.
+                path = page.next ? new URL(page.next).pathname + new URL(page.next).search : null;
+            }
+            return all;
+        };
+        const byId = new Map((await listAll('')).map(exp => [exp.id, exp]));
+        try {
+            (await listAll('&archived=true')).forEach(exp => { if (!byId.has(exp.id)) byId.set(exp.id, exp); });
+        } catch (error) {
+            // An older PostHog that rejects the filter: the default list stands.
+            console.warn('PostHog: could not list archived experiments:', error.message);
         }
         // Launched and finished (see isFinished); running tests are skipped.
-        return all.filter(exp => !exp.deleted && exp.start_date && this.isFinished(exp));
+        return [...byId.values()].filter(exp => !exp.deleted && exp.start_date && this.isFinished(exp));
     },
 
     // With no project named, "@current" is whichever project the key's user
@@ -335,7 +347,7 @@ const PostHogMapper = {
 
     /**
      * One metric's comparison of `variantKey` against control.
-     * @returns {{ lift, pvalue, sampleSize, baseRate, method } | null}
+     * @returns {{ lift, pvalue, sampleSize, controlN, treatmentN, baseRate, method } | null}
      */
     compare(experiment, role, variantKey) {
         const metric = this.orderedMetrics(experiment, role)[0];
@@ -363,6 +375,10 @@ const PostHogMapper = {
             lift: lift === null ? null : Math.round(lift * 100) / 100,
             pvalue,
             sampleSize: (result.baseline.number_of_samples || 0) + (variant.number_of_samples || 0),
+            // Each arm, so recalculated p-values and power use the real split
+            // (PostHog tests are often 25/75, not 50/50).
+            controlN: result.baseline.number_of_samples || null,
+            treatmentN: variant.number_of_samples || null,
             baseRate: this.isBinary(metric) && control !== null ? Math.round(control * 10000) / 100 : null,
             cv: this.isBinary(metric) ? null : this.controlCV(result.baseline, metric.metric_type),
             // Why PostHog gave no p-value or chance to win, when it didn't.
@@ -420,15 +436,22 @@ const PostHogMapper = {
     },
 
     // Shipped when concluded as a win, or when the flag now serves a test
-    // variant to everyone (PostHog's "ship variant"); Not Shipped when
-    // concluded as a loss. Anything else is left blank.
+    // variant to everyone. A loss, an inconclusive result, a test stopped
+    // early, or a flag serving control to everyone: Not Shipped. Anything
+    // else (an invalid test, or the flag simply switched off with no
+    // conclusion, which is also how teams clean up after hard-coding a
+    // winner) can't be read either way: Unknown.
     decision(experiment) {
         if (experiment.conclusion === 'won') return 'Shipped';
         const served = this.servedVariant(experiment);
         if (served && served !== this.controlKey(experiment)) return 'Shipped';
-        if (experiment.conclusion === 'lost') return 'Not Shipped';
-        return '';
+        if (['lost', 'inconclusive', 'stopped_early'].includes(experiment.conclusion)) return 'Not Shipped';
+        if (served) return 'Not Shipped';  // control, to everyone
+        return 'Unknown';
     },
+
+    // PostHog's own conclusion in words, for the Decision tooltip.
+    CONCLUSIONS: { won: 'Won', lost: 'Lost', inconclusive: 'Inconclusive', stopped_early: 'Stopped early', invalid: 'Invalid' },
 
     // The one variant an active flag now serves to everyone (a release
     // condition overriding to it, or a 100% split), else null.
@@ -500,7 +523,17 @@ const PostHogMapper = {
             if (!found.has(type)) found.set(type, []);
             if (!found.get(type).includes(text)) found.get(type).push(text);
         };
-        const addFilter = filter => add(this.filterType(filter), this.describeFilter(filter));
+        // Page exclusions ("URL does not contain ?preview") keep people out
+        // rather than pick a page, so they're listed, not counted as targeting.
+        const exclusions = [];
+        const addFilter = filter => {
+            if (!this.isPlumbing(filter) && this.isExclusion(filter) && this.isPageFilter(filter)) {
+                const text = this.describeExclusion(filter);
+                if (!exclusions.includes(text)) exclusions.push(text);
+                return;
+            }
+            add(this.filterType(filter), this.describeFilter(filter));
+        };
 
         const exposure = experiment.exposure_criteria?.exposure_config;
         if (exposure?.event === '$pageview') {
@@ -520,9 +553,10 @@ const PostHogMapper = {
         // whatever narrows it. With nothing tying exposure to a page or an
         // action, users are exposed wherever the code checks the flag.
         const flag = `Feature flag${experiment.feature_flag_key ? ` ${experiment.feature_flag_key}` : ''}`;
-        add('flag', found.has('page') || found.has('interaction')
+        add('flag', (found.has('page') || found.has('interaction')
             ? `${flag}, limited by the ${found.has('page') ? 'page' : 'interaction'} condition`
-            : `${flag}: exposed wherever the code checks it, not tied to a page`);
+            : `${flag}: exposed wherever the code checks it, not tied to a page`)
+            + (exclusions.length ? `; excludes ${exclusions.join(', ')}` : ''));
 
         return [...found].map(([type, texts]) => ({
             type,
@@ -557,14 +591,19 @@ const PostHogMapper = {
         '$viewport_width', '$viewport_height', '$device', '$os_version', '$browser_version'],
     PAGE_KEYS: ['$current_url', '$pathname', '$host', '$referrer', '$referring_domain'],
 
+    // A condition on the page: URL, path, host or referrer.
+    isPageFilter(filter) {
+        return this.PAGE_KEYS.includes(String(filter.key || '')) || Boolean(filter.operator?.includes('cleaned_path'));
+    },
+
     // The trigger type a condition stands for, or null when it is plumbing
     // or an exclusion (or an event property that targets nobody).
     filterType(filter) {
         if (this.isPlumbing(filter)) return null;
         const key = String(filter.key || '');
-        const isPage = this.PAGE_KEYS.includes(key) || filter.operator?.includes('cleaned_path');
-        // A page or device exclusion still narrows where the test runs.
-        if (isPage) return 'page';
+        // (Page exclusions never get here: triggers() lists them instead.)
+        if (this.isPageFilter(filter)) return 'page';
+        // A device exclusion ("not mobile") still narrows where the test runs.
         if (this.DEVICE_KEYS.includes(key)) return 'device';
         // Which element was clicked (CSS selector, tag, text, link): the
         // interaction itself.
@@ -580,6 +619,19 @@ const PostHogMapper = {
         gt: '>', gte: '≥', lt: '<', lte: '≤', is_set: 'is set', is_not_set: 'is not set',
         in: 'in', not_in: 'not in', is_cleaned_path_exact: '=', is_date_before: 'before',
         is_date_after: 'after'
+    },
+
+    // What a page exclusion keeps out, said positively: "URLs containing
+    // ?preview" rather than "URL does not contain ?preview".
+    describeExclusion(filter) {
+        const names = { $current_url: 'URLs', $pathname: 'paths', $host: 'hosts', $referrer: 'referrers',
+            $referring_domain: 'referring domains' };
+        const key = names[filter.key] || 'pages';
+        const ops = { is_not: 'equal to', not_icontains: 'containing', not_regex: 'matching', not_in: 'in',
+            not_starts_with: 'starting with', not_ends_with: 'ending with', is_cleaned_path_not_exact: 'equal to' };
+        const value = Array.isArray(filter.value) ? filter.value.join(', ') : filter.value;
+        if (filter.operator === 'is_not_set') return `${key} not set`;
+        return `${key} ${ops[filter.operator] || 'matching'} ${value}`;
     },
 
     // "URL contains /checkout", "country = US, CA", "cohort 42".
@@ -653,6 +705,10 @@ const PostHogMapper = {
             // that shipped or stopped it) is the nearest end date PostHog has.
             date: (experiment.end_date || experiment.updated_at || '').slice(0, 10) || null,
             startDate: experiment.start_date ? experiment.start_date.slice(0, 10) : null,
+            // Exact times, so a test shorter than a day (or 38 hours) gets a
+            // fractional run length rather than a whole calendar day.
+            startTime: experiment.start_date || null,
+            endTime: experiment.end_date || null,
             primaryMetric: primary?.lift ?? null,
             primaryMetricLabel: this.metricLabel(primaryMetric),
             primaryMetricType: metricType(primaryMetric),
@@ -662,6 +718,8 @@ const PostHogMapper = {
             pvalue: primary?.pvalue ?? null,
             secondaryPvalue: secondary?.pvalue ?? null,
             sampleSize: primary?.sampleSize || 0,
+            controlN: primary?.controlN ?? null,
+            treatmentN: primary?.treatmentN ?? null,
             baseRate: primary?.baseRate ?? null,
             primaryCV: primary?.cv ?? null,
             secondaryCV: secondary?.cv ?? null,
@@ -676,6 +734,15 @@ const PostHogMapper = {
             cuped: typeof experiment.stats_config?.cuped?.enabled === 'boolean'
                 ? experiment.stats_config.cuped.enabled : null,
             decision: this.decision(experiment),
+            // Archived in PostHog: tidied away, still a finished test that counts.
+            archived: experiment.archived === true,
+            // The team's own conclusion and its comment (the richest note on a
+            // test). Invalid tests (say, a bug changed what a variant showed)
+            // are left out of the summary panels; stopped early is flagged.
+            conclusion: this.CONCLUSIONS[experiment.conclusion] || null,
+            conclusionNote: String(experiment.conclusion_comment || '').trim() || null,
+            invalid: experiment.conclusion === 'invalid',
+            stoppedEarly: experiment.conclusion === 'stopped_early',
             triggered: this.triggers(experiment),
             ...this.reach(experiment),
             trafficSubtitle: null,
@@ -693,7 +760,9 @@ const PostHogMapper = {
                     secondaryMetricType: metricType(secondaryMetric),
                     pvalue: extra?.pvalue ?? null,
                     secondaryPvalue: extraSecondary?.pvalue ?? null,
-                    sampleSize: extra?.sampleSize || 0
+                    sampleSize: extra?.sampleSize || 0,
+                    controlN: extra?.controlN ?? null,
+                    treatmentN: extra?.treatmentN ?? null
                 };
             })
         };

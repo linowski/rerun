@@ -264,13 +264,6 @@
                 </span>
                 <span class="tab-label">Rerun</span>
             </button>
-            <!-- A readable version of the list for sharing. Shown only while there is something on it (see updateExportTab). -->
-            <button class="tab" data-tab="rerun-export" style="display: none;">
-                <span class="tab-icon-wrap">
-                    <img src="images/iconRerunExport.svg" data-default="images/iconRerunExport.svg" data-selected="images/iconRerunExport_Sel.svg" alt="Export" class="tab-icon">
-                </span>
-                <span class="tab-label">Export</span>
-            </button>
             <!-- Shown only while some loaded test is decided "Don't rerun" (see updateDeclinedTab). -->
             <button class="tab" data-tab="declined" style="display: none;">
                 <span class="tab-icon-wrap">
@@ -278,6 +271,13 @@
                     <span id="declinedTabCount" class="tab-count-badge declined-count-badge">0</span>
                 </span>
                 <span class="tab-label">Don't Rerun</span>
+            </button>
+            <!-- A readable version of the list for sharing. Shown only while there is something on it (see updateExportTab). -->
+            <button class="tab" data-tab="rerun-export" style="display: none;">
+                <span class="tab-icon-wrap">
+                    <img src="images/iconRerunExport.svg" data-default="images/iconRerunExport.svg" data-selected="images/iconRerunExport_Sel.svg" alt="Export" class="tab-icon">
+                </span>
+                <span class="tab-label">Export</span>
             </button>
             <button class="tab active" data-tab="almost-significant">
                 <span class="tab-icon-wrap">
@@ -552,6 +552,15 @@
         // the always-valid (mSPRT) version -- the peeking penalty -- whereas a
         // test known to be sequential keeps its reported p as is, since a
         // platform's sequential p-value is already always-valid.
+        // The sample a recalculation uses: the real arms when the platform
+        // reported them (an uneven split widens the standard error), else the
+        // total, read as an even split. See armSizes() in stats-utils.js.
+        function sampleFor(item) {
+            return item.controlN > 0 && item.treatmentN > 0
+                ? { control: item.controlN, treatment: item.treatmentN }
+                : item.sampleSize;
+        }
+
         function calculateStatsForItem(item, baseRate, mde, method, parent = null) {
             const known = m => Object.hasOwn(TEST_METHOD_ICONS, m || '');
             const recordedMethod = known(item.testMethod) ? item.testMethod
@@ -576,9 +585,9 @@
             const primaryCV = item.primaryCV ?? parent?.primaryCV ?? null;
             const secondaryCV = item.secondaryCV ?? parent?.secondaryCV ?? null;
             const power = sequential
-                ? recalculateSequentialPower(item.sampleSize, item.primaryMetricType, mde, baseRate, primaryCV, sequential,
+                ? recalculateSequentialPower(sampleFor(item), item.primaryMetricType, mde, baseRate, primaryCV, sequential,
                     runDays || SEQUENTIAL_DEFAULT_PEEKS, getSelectedAlpha())
-                : recalculatePower(item.sampleSize, item.primaryMetricType, mde, baseRate, primaryCV, getSelectedAlpha());
+                : recalculatePower(sampleFor(item), item.primaryMetricType, mde, baseRate, primaryCV, getSelectedAlpha());
 
             // Bonferroni for tests with several variants: each comparison
             // against control is one of `arms`, so a p-value Rerun computes
@@ -604,9 +613,9 @@
                 }
                 const raw = twoSided
                     ? (sequential
-                        ? recalculateSequentialPValue(item.sampleSize, metricType, effect, rate, cv, sequential)
-                        : recalculatePValue(item.sampleSize, metricType, effect, rate, cv))
-                    : hypothesisPValue(recalculatePValue(item.sampleSize, metricType, effect, rate, cv), effect, hyp, niMargin, sequential);
+                        ? recalculateSequentialPValue(sampleFor(item), metricType, effect, rate, cv, sequential)
+                        : recalculatePValue(sampleFor(item), metricType, effect, rate, cv))
+                    : hypothesisPValue(recalculatePValue(sampleFor(item), metricType, effect, rate, cv), effect, hyp, niMargin, sequential);
                 const value = raw == null || arms < 2 ? raw : Math.min(1, raw * arms);
                 return { value, estimated: method === 'reported', correction: arms > 1 && raw != null ? arms : null,
                     uncorrected: arms > 1 ? raw : null, byPlatform: false };
@@ -697,7 +706,13 @@
         // turn a raw sample size into a daily rate. Needs both ends and at
         // least 1 day between them -- null otherwise, so callers can fall
         // back to the plain sample size with no rate shown.
+        // Run length in days. Exact start and end times (PostHog) give a
+        // fractional figure, so a 38-hour test reads 1.6 days and a same-day
+        // test isn't lost; otherwise whole calendar days (0 = unknown, since
+        // a platform may fill a missing end date with the start date).
         function daysRunning(item) {
+            const t0 = Date.parse(item.startTime || ''), t1 = Date.parse(item.endTime || '');
+            if (t1 > t0) return Math.max(0.1, Math.round((t1 - t0) / 8640000) / 10);
             const start = parseLocalDate(item.startDate);
             const end = parseLocalDate(item.date);
             if (!start || !end) return null;
@@ -976,14 +991,24 @@
         // under 14 covers fewer than two. Null otherwise or without dates.
         const SHORT_RUN_DAYS = 7;
         const BRIEF_RUN_DAYS = 14;
+        // "1 day", "1.6 days", "12 days": one decimal under 10 days, where it
+        // can matter (only exact times give fractions).
+        function formatDayCount(days) {
+            return String(days >= 10 ? Math.round(days) : Math.round(days * 10) / 10);
+        }
+        function formatDays(days) {
+            const n = formatDayCount(days);
+            return `${n} day${n === '1' ? '' : 's'}`;
+        }
+
         function shortRun(d) {
             const days = daysRunning(d);
             if (days == null || days >= BRIEF_RUN_DAYS) return null;
             return days < SHORT_RUN_DAYS
-                ? { days, label: `${days}-day run`, cls: 'sample-run-short',
-                    tip: `Ran only ${days} day${days === 1 ? '' : 's'}: no full weekly cycle, and short runs are where early stopping inflates effects. Platforms advise at least 1-2 full weeks.` }
-                : { days, label: `${days} days`, cls: 'sample-run-brief',
-                    tip: `Ran ${days} days: under two full weekly cycles, the 1-2 weeks platforms advise.` };
+                ? { days, label: `${formatDayCount(days)}-day run`, cls: 'sample-run-short',
+                    tip: `Ran only ${formatDays(days)}: no full weekly cycle, and short runs are where early stopping inflates effects. Platforms advise at least 1-2 full weeks.` }
+                : { days, label: formatDays(days), cls: 'sample-run-brief',
+                    tip: `Ran ${formatDays(days)}: under two full weekly cycles, the 1-2 weeks platforms advise.` };
         }
 
         // The Started column: the start date (the end date when no start is
@@ -995,10 +1020,10 @@
             if (!start && !end) return emptyCell();
             const days = daysRunning(item);
             const tip = start && end
-                ? `${formatLaunchDate(start)} to ${formatLaunchDate(end)}${days ? ` (${days} day${days === 1 ? '' : 's'})` : ''}`
+                ? `${formatLaunchDate(start)} to ${formatLaunchDate(end)}${days ? ` (${formatDays(days)})` : ''}`
                 : `Ended ${formatLaunchDate(end)}; no start date recorded`;
             return `<span class="launch-date-value" data-tip="${escapeAttr(tip)}">${formatLaunchDate(start || end)}</span>`
-                + (days ? `<span class="run-days">${days} day${days === 1 ? '' : 's'}</span>` : '');
+                + (days ? `<span class="run-days">${formatDays(days)}</span>` : '');
         }
 
         // Sample size, then small lines under it: the prereg alert (when
@@ -1016,7 +1041,7 @@
                        <span class="sample-size-stat-label">${prereg.label}</span>`
                     : `<span class="sample-size">${count}</span>`}
                 ${perDay != null
-                    ? `<span class="sample-size-rate" data-tip="Averaged over ${daysRunning(d)} days, ${formatLaunchDate(d.startDate)} to ${formatLaunchDate(d.date)}.">${formatSamplePerDay(perDay)}</span>`
+                    ? `<span class="sample-size-rate" data-tip="Averaged over ${formatDays(daysRunning(d))}, ${formatLaunchDate(d.startDate)} to ${formatLaunchDate(d.date)}.">${formatSamplePerDay(perDay)}</span>`
                     : ''}
                 ${run
                     ? `<span class="sample-size-rate ${run.cls}" data-tip="${escapeAttr(run.tip)}">${run.label}</span>`
@@ -2797,11 +2822,26 @@
         // when it has no decision to report). A small pill rather than plain
         // text, coloured the same green/red the metric values use, so a
         // decision reads at a glance without competing with the data columns.
+        // The platform's own conclusion and its comment, when it has them, go in
+        // the pill's tooltip; "Stopped early" shows under it.
         function renderDecisionCell(item) {
             const decision = item.decision;
-            if (!decision) return `<td class="col-decision">${emptyCell()}</td>`;
+            const stopped = item.stoppedEarly
+                ? `<span class="decision-note" data-tip="Stopped early in the platform: its numbers are interim, and a stop on a promising early read is where effects are most inflated.">Stopped early</span>`
+                : '';
+            if (!decision) return `<td class="col-decision">${emptyCell()}${stopped}</td>`;
+            const concluded = [
+                item.conclusion ? `Concluded in the platform as “${item.conclusion}”.` : '',
+                item.conclusionNote ? `“${item.conclusionNote}”` : ''
+            ].filter(Boolean).join(' ');
+            if (decision === 'Unknown') {
+                const tip = 'No decision recorded: the test ended with no conclusion and its flag switched off, which is also how a hard-coded winner looks. Counted as neither shipped nor not shipped.'
+                    + (concluded ? `\n\n${concluded}` : '');
+                return `<td class="col-decision"><span class="decision-pill decision-unknown" data-tip="${escapeAttr(tip)}">Unknown</span>${stopped}</td>`;
+            }
             const cls = decision === 'Shipped' ? 'decision-shipped' : 'decision-not-shipped';
-            return `<td class="col-decision"><span class="decision-pill ${cls}">${escapeHtml(decision)}</span></td>`;
+            const tip = concluded ? ` data-tip="${escapeAttr(concluded)}"` : '';
+            return `<td class="col-decision"><span class="decision-pill ${cls}"${tip}>${escapeHtml(decision)}</span>${stopped}</td>`;
         }
 
         function escapeHtml(value) {
@@ -2835,8 +2875,10 @@
                             ${renderExperimentName(experiment)}
                         </div>
                         ${renderChangeText(experiment)}
-                        ${experiment.id || experiment.screenshots?.length ? `<div class="experiment-meta">
+                        ${experiment.id || experiment.screenshots?.length || experiment.archived || experiment.invalid ? `<div class="experiment-meta">
                             ${experiment.id ? `<span class="experiment-id">${escapeHtml(experiment.id)}</span>` : ''}
+                            ${experiment.archived ? `<span class="experiment-archived" data-tip="Archived in the platform. Its results still count in every panel.">Archived</span>` : ''}
+                            ${experiment.invalid ? `<span class="experiment-invalid" data-tip="${escapeAttr('Marked invalid in the platform' + (experiment.conclusionNote ? `: “${experiment.conclusionNote}”` : '') + '. Left out of every summary panel.')}">Invalid</span>` : ''}
                             ${renderRowThumb(experiment)}
                         </div>` : ''}
                         <div class="rerun-reference-strip"></div>
@@ -6393,9 +6435,11 @@ ${rerunExportCss()}
 
         // Whether a row's decision satisfies a tab's editable decisionFilter.
         // 'Either' turns the filter off; otherwise the row's decision (blank
-        // counts as not shipped) must equal the chosen value.
+        // counts as not shipped) must equal the chosen value. 'Unknown' (a
+        // platform that couldn't tell) matches neither side.
         function decisionMatches(decision, filterValue) {
             if (filterValue === 'Either') return true;
+            if (decision === 'Unknown') return false;
             const isShipped = decision === 'Shipped';
             return filterValue === 'Shipped' ? isShipped : !isShipped;
         }
@@ -6758,7 +6802,10 @@ ${rerunExportCss()}
             // (e.g. an import whose platform had no analysis for it yet) can
             // never be a success and has no sample size, so leaving it in would
             // read as a failure and an underpowered test.
-            const experiments = allExperiments.filter(exp =>
+            // Tests the team marked invalid (a bug changed what a variant
+            // showed) are left out of every panel, as their results mean nothing.
+            const invalidCount = allExperiments.filter(exp => exp.invalid).length;
+            const experiments = allExperiments.filter(exp => !exp.invalid &&
                 exp.primaryMetric !== null && exp.primaryMetric !== undefined && !isNaN(exp.primaryMetric));
             const total = experiments.length;
 
@@ -6784,9 +6831,9 @@ ${rerunExportCss()}
             // or 5 looks) when it has one, else fixed horizon; all at the
             // Alpha input.
             const powerAt = (exp, mde) => exp.sequentialLens
-                ? recalculateSequentialPower(exp.sampleSize, exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV,
+                ? recalculateSequentialPower(sampleFor(exp), exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV,
                     exp.sequentialLens, exp.powerPeeks || SEQUENTIAL_DEFAULT_PEEKS, ALPHA)
-                : recalculatePower(exp.sampleSize, exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV, ALPHA);
+                : recalculatePower(sampleFor(exp), exp.primaryMetricType, mde, getExperimentBaseRate(exp), exp.primaryCV, ALPHA);
             const sized = experiments.filter(exp => powerAt(exp, 10) !== null);
             // % of experiments powered at a given MDE
             const poweredPctAt = mde => sized.length
@@ -6937,7 +6984,8 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
             });
             writeSummaryStat('successCountValue', ofTests(winCount + niCount), { className: COUNT_CLASS });
             document.getElementById('successRatePanel').dataset.tip = STAT_SIG_TIP
-                + (niTests.length ? `\n\n${winCount} win${winCount === 1 ? '' : 's'}, ${niCount} non-inferior.` : '');
+                + (niTests.length ? `\n\n${winCount} win${winCount === 1 ? '' : 's'}, ${niCount} non-inferior.` : '')
+                + (invalidCount ? `\n\n${invalidCount} test${invalidCount === 1 ? '' : 's'} marked invalid ${invalidCount === 1 ? 'is' : 'are'} left out of every panel.` : '');
 
             // 3. False Positive Risk (Kohavi & Chen, 2024)
             // FPR = α⁺(1-π) / (α⁺(1-π) + power×π), where α⁺ = α/2: wins are positive, two-sided p-values

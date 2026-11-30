@@ -427,15 +427,24 @@ h1 {
 /* Export reads as Rerun's companion: a bigger icon than the scenario tabs',
    with the same tight label gap, and set so both labels share a line
    (Rerun's label sits at -5px + 62px + 4px; this one at 5px + 52px + 4px). */
-.tab[data-tab="rerun-export"] {
+.tab[data-tab="rerun-export"],
+.tab[data-tab="declined"] {
     gap: 4px;
 }
 
-.tab[data-tab="rerun-export"] .tab-icon-wrap {
+.tab[data-tab="rerun-export"] .tab-icon-wrap,
+.tab[data-tab="declined"] .tab-icon-wrap {
     margin-top: 5px;
 }
 
-.tab[data-tab="rerun-export"] .tab-icon {
+.tab[data-tab="declined"] .tab-label {
+    white-space: nowrap;
+}
+
+/* Don't Rerun sits between Rerun and Export, at Export's size: the three
+   rerun-list tabs read as one set. */
+.tab[data-tab="rerun-export"] .tab-icon,
+.tab[data-tab="declined"] .tab-icon {
     width: 52px;
     height: 52px;
     flex-basis: 52px;
@@ -451,12 +460,18 @@ h1 {
     .tab[data-tab="rerun-export"] {
         padding-left: 14px;
     }
+
+    .tab[data-tab="declined"] {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
 }
 
 /* Narrower, the scenario tabs share the width evenly; these two keep their
    own width instead, so they stay together. */
 @media (max-width: 1440px) {
     .tab[data-tab="rerun"],
+    .tab[data-tab="declined"],
     .tab[data-tab="rerun-export"] {
         flex: 0 0 auto;
         padding-left: 12px;
@@ -1067,6 +1082,24 @@ td.col-decision {
     background-color: var(--surface-control);
 }
 
+/* "Stopped early" under a decision pill: amber, like the short-run flag. */
+.decision-note {
+    display: block;
+    margin-top: 3px;
+    color: #b8860b;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+/* No decision recorded (PostHog: flag off, no conclusion): dashed and empty,
+   so it doesn't read as Not Shipped's filled grey. */
+.decision-unknown {
+    color: var(--text-subtle);
+    background-color: transparent;
+    outline: 1px dashed var(--text-faint);
+    outline-offset: -1px;
+}
+
 /* Change: what the variation did, under the experiment name. Free text, so it
    is clamped to two lines and the full value lives in its tooltip (data-tip). */
 .change-text {
@@ -1515,8 +1548,9 @@ tr.checkbox-selected .rerun-compound-check {
 
 .experiment-meta {
     display: flex;
+    flex-wrap: wrap;  /* a long ID pushes the Archived tag or thumbnail onto a second line */
     align-items: center;
-    gap: 6px;
+    gap: 4px 6px;
 }
 
 .experiment-id {
@@ -1524,6 +1558,29 @@ tr.checkbox-selected .rerun-compound-check {
     font-weight: 400;
     color: var(--text-faint);
     font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+}
+
+/* "Archived" on the ID line: a quiet grey tag (the test still counts). */
+.experiment-archived {
+    padding: 1px 6px;
+    border-radius: 8px;
+    background-color: var(--surface-control);
+    color: var(--text-subtle);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+/* "Invalid" on the ID line: the team discarded the result; red text, as it
+   is left out of every summary panel. */
+.experiment-invalid {
+    padding: 1px 6px;
+    border-radius: 8px;
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #b02a37;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
 }
 
 /* A tiny screenshot preview on the ID line (renderRowThumb): the top of the

@@ -81,11 +81,27 @@ function calculateContinuousPower(sampleSize, effectSize, alpha = 0.05) {
 }
 
 /**
+ * Per-arm sample sizes, [control, treatment]. A number is a total, read as an
+ * even split (what most platforms run); { control, treatment } gives the real
+ * arms. An uneven split has a larger standard error than an even one of the
+ * same total (a 25/75 test is less sure than a 50/50 one), so a total alone
+ * overstates z and power for it. Null when there is no usable sample.
+ */
+function armSizes(sample) {
+    if (sample && typeof sample === 'object') {
+        return sample.control > 0 && sample.treatment > 0 ? [sample.control, sample.treatment] : null;
+    }
+    if (!(sample > 0)) return null;
+    const half = Math.floor(sample / 2);
+    return half > 0 ? [half, half] : null;
+}
+
+/**
  * The z-statistic for an observed effect at a given sample size -- the
  * shared core of both the fixed-horizon and mSPRT p-value calculations,
  * since mSPRT's always-valid p-value is built on top of the same z, not a
  * different test statistic.
- * @param {number} totalSampleSize - Total sample size across all arms
+ * @param {number|{control: number, treatment: number}} totalSampleSize - Total sample size across both arms (read as an even split), or the real arm sizes
  * @param {string} metricType - 'binary' or 'continuous'
  * @param {number} observedEffect - Observed relative effect as percentage (e.g., 10 for +10%)
  * @param {number} baselineRate - Baseline conversion rate as percentage (default 5% for binary)
@@ -93,26 +109,28 @@ function calculateContinuousPower(sampleSize, effectSize, alpha = 0.05) {
  * @returns {number|null} The z-statistic, or null if it can't be calculated
  */
 function observedZStatistic(totalSampleSize, metricType, observedEffect, baselineRate = 5, cv = null) {
-    if (!totalSampleSize || totalSampleSize <= 0) return null;
+    const arms = armSizes(totalSampleSize);
+    if (!arms) return null;
     if (observedEffect === null || observedEffect === undefined) return null;
-
-    const perArm = Math.floor(totalSampleSize / 2);
+    const [n1, n2] = arms;
 
     if (metricType === 'binary') {
+        // Pooled two-proportion z-test; the pooled rate is weighted by arm
+        // size (with even arms, the plain average).
         const p1 = baselineRate / 100;
         const p2 = p1 * (1 + observedEffect / 100);
-        const pPooled = (p1 + p2) / 2;
-        const se = Math.sqrt(pPooled * (1 - pPooled) * (2 / perArm));
+        const pPooled = (p1 * n1 + p2 * n2) / (n1 + n2);
+        const se = Math.sqrt(pPooled * (1 - pPooled) * (1 / n1 + 1 / n2));
         if (se === 0) return null;
         return Math.abs(p2 - p1) / se;
     } else {
         // Continuous: the relative lift over the relative standard error,
-        // cv * sqrt(2 / perArm), where cv is the control arm's coefficient
+        // cv * sqrt(1 / n1 + 1 / n2), where cv is the control arm's coefficient
         // of variation (SD / mean). It has to come from the data: sparse
         // per-user counts (orders, revenue) run CV 10-30+, so assuming 1
         // would overstate z ten- to thirtyfold. Unknown: no z.
         if (!(cv > 0)) return null;
-        const se = cv * Math.sqrt(2 / perArm);
+        const se = cv * Math.sqrt(1 / n1 + 1 / n2);
         if (se === 0) return null;
         return (Math.abs(observedEffect) / 100) / se;
     }
@@ -140,7 +158,7 @@ function recalculatePValue(totalSampleSize, metricType, observedEffect, baseline
     if (observedEffect === null || observedEffect === undefined) return null;
     if (!hasSpread(metricType, cv, baselineRate)) return null;
     const z = observedZStatistic(totalSampleSize, metricType, observedEffect, baselineRate, cv);
-    if (z === null) return totalSampleSize > 0 ? 1 : null;
+    if (z === null) return armSizes(totalSampleSize) ? 1 : null;
     return Math.max(0, 2 * (1 - normalCDF(z)));
 }
 
@@ -264,7 +282,7 @@ function recalculateSequentialPValue(totalSampleSize, metricType, observedEffect
     if (observedEffect === null || observedEffect === undefined) return null;
     if (!hasSpread(metricType, cv, baselineRate)) return null;
     const z = observedZStatistic(totalSampleSize, metricType, observedEffect, baselineRate, cv);
-    if (z === null) return totalSampleSize > 0 ? 1 : null;
+    if (z === null) return armSizes(totalSampleSize) ? 1 : null;
     return sequentialPFromZ(z, sequential);
 }
 
@@ -391,21 +409,29 @@ function typeS(power, alpha = 0.05) {
 
 // Fixed-horizon power as a decimal (0-1), unrounded; null when it can't be calculated.
 // `alpha` is two-sided (the header's Alpha input).
+// `totalSampleSize` is a total (an even split) or { control, treatment }.
+// With even arms these are exactly calculateBinaryPower / calculateContinuousPower.
 function fixedPowerFraction(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null, alpha = 0.05) {
-    if (!totalSampleSize || totalSampleSize <= 0) return null;
+    const arms = armSizes(totalSampleSize);
+    if (!arms) return null;
     if (!hasSpread(metricType, cv, baselineRate)) return null;
-
-    const perArm = Math.floor(totalSampleSize / 2);
+    const [n1, n2] = arms;
+    const zAlpha = getZScore(1 - alpha / 2);
 
     if (metricType === 'binary') {
+        // Unpooled SE under the alternative, pooled under the null.
         const p1 = baselineRate / 100;
         const p2 = p1 * (1 + relativeMDE / 100);
-        return calculateBinaryPower(perArm, p1, p2, alpha);
+        const pPooled = (p1 * n1 + p2 * n2) / (n1 + n2);
+        const seNull = Math.sqrt(pPooled * (1 - pPooled) * (1 / n1 + 1 / n2));
+        const seAlt = Math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2);
+        if (!(seAlt > 0)) return null;
+        return Math.max(0, Math.min(1, normalCDF((Math.abs(p2 - p1) - zAlpha * seNull) / seAlt)));
     }
     // Continuous: the relative MDE in standard deviations (Cohen's d),
     // using the metric's own coefficient of variation.
     const effectSize = (relativeMDE / 100) / cv;
-    return calculateContinuousPower(perArm, effectSize, alpha);
+    return Math.max(0, Math.min(1, normalCDF(Math.abs(effectSize) / Math.sqrt(1 / n1 + 1 / n2) - zAlpha)));
 }
 
 function recalculatePower(totalSampleSize, metricType, relativeMDE = 2, baselineRate = 5, cv = null, alpha = 0.05) {
