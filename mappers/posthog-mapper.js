@@ -379,6 +379,12 @@ const PostHogMapper = {
             // (PostHog tests are often 25/75, not 50/50).
             controlN: result.baseline.number_of_samples || null,
             treatmentN: variant.number_of_samples || null,
+            // Each arm's events (conversions, or the metric's total) out of its
+            // visitors, shown under the metric. Not for ratio or quantile metrics.
+            arms: ['ratio', 'quantile'].includes(metricType) ? null : {
+                control: { events: result.baseline.sum ?? null, visitors: result.baseline.number_of_samples || 0 },
+                test: { events: variant.sum ?? null, visitors: variant.number_of_samples || 0 }
+            },
             baseRate: this.isBinary(metric) && control !== null ? Math.round(control * 10000) / 100 : null,
             cv: this.isBinary(metric) ? null : this.controlCV(result.baseline, metric.metric_type),
             // Why PostHog gave no p-value or chance to win, when it didn't.
@@ -720,6 +726,8 @@ const PostHogMapper = {
             sampleSize: primary?.sampleSize || 0,
             controlN: primary?.controlN ?? null,
             treatmentN: primary?.treatmentN ?? null,
+            primaryArms: primary?.arms ?? null,
+            secondaryArms: secondary?.arms ?? null,
             baseRate: primary?.baseRate ?? null,
             primaryCV: primary?.cv ?? null,
             secondaryCV: secondary?.cv ?? null,
@@ -762,7 +770,9 @@ const PostHogMapper = {
                     secondaryPvalue: extraSecondary?.pvalue ?? null,
                     sampleSize: extra?.sampleSize || 0,
                     controlN: extra?.controlN ?? null,
-                    treatmentN: extra?.treatmentN ?? null
+                    treatmentN: extra?.treatmentN ?? null,
+                    primaryArms: extra?.arms ?? null,
+                    secondaryArms: extraSecondary?.arms ?? null
                 };
             })
         };

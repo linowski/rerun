@@ -8,7 +8,10 @@
     <link rel="stylesheet" href="styles.css?v=20260902">
     <script src="stats-utils.js"></script>
     <script src="sequential-design.js"></script>
+    <script src="look-schedule.js"></script>
     <script src="always-valid-design.js"></script>
+    <!-- Compresses a scenario into the changeandmeasure power planner's share link (its own format) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
     <script src="mappers/mapper-utils.js"></script>
     <script src="mappers/resumable-results.js"></script>
     <script src="mappers/growthbook-mapper.js"></script>
@@ -23,7 +26,7 @@
     <div class="container">
         <div class="header">
             <div class="title-section">
-                <h1><span class="brand-prefix">Rerun:</span> <span class="scenario-title">Your "Almost" Significant Tests</span></h1>
+                <h1><span class="brand-prefix">Rerun:</span> <span class="scenario-title">Your "Almost" Stat-Sig Tests</span></h1>
                 <p class="subtitle">Likely worth replicating and running with more power.</p>
             </div>
             <div class="header-controls">
@@ -205,24 +208,24 @@
                 <div class="summary-metric-value" id="fprValue"></div>
                 <div class="summary-metric-median"><span id="fprCountValue"></span></div>
             </div>
-            <!-- Shown only when the data records ship decisions (see updateSummaryBar). -->
-            <div class="summary-divider" id="shippedUnbackedDivider"></div>
-            <div class="summary-panel summary-panel-stat" id="shippedUnbackedPanel">
-                <div class="summary-panel-header">
-                    <span class="summary-panel-title">Ad-hoc Ships</span>
-                    <span class="summary-panel-subtitle">Shipped tests that weren&rsquo;t significant</span>
-                </div>
-                <div class="summary-metric-value" id="shippedUnbackedValue"></div>
-                <div class="summary-metric-median"><span id="shippedUnbackedCountValue"></span></div>
-            </div>
             <div class="summary-divider"></div>
-            <div class="summary-panel summary-panel-stat">
+            <div class="summary-panel summary-panel-stat" id="medianEffectPanel">
                 <div class="summary-panel-header">
                     <span class="summary-panel-title">Median Impact</span>
                     <span class="summary-panel-subtitle">Relative effect on the primary metric</span>
                 </div>
                 <div class="summary-metric-value" id="medianEffectValue"></div>
                 <div class="summary-metric-median"><span id="medianEffectCountValue"></span></div>
+            </div>
+            <!-- Beside Median Impact: what the tests see vs what they can detect. -->
+            <div class="summary-divider"></div>
+            <div class="summary-panel summary-panel-stat">
+                <div class="summary-panel-header">
+                    <span class="summary-panel-title">Median MDE</span>
+                    <span class="summary-panel-subtitle">Minimum Detectable Effect at 80% power</span>
+                </div>
+                <div class="summary-metric-value" id="medianMdeAt80Value"></div>
+                <div class="summary-metric-median"><span id="medianMdeCountValue"></span></div>
             </div>
             <div class="summary-divider"></div>
             <div class="summary-panel summary-panel-sensitivity">
@@ -235,15 +238,6 @@
                         <div class="summary-sensitivity-thresholds" id="sensitivityThresholds"></div>
                     </div>
                 </div>
-            </div>
-            <div class="summary-divider"></div>
-            <div class="summary-panel summary-panel-stat">
-                <div class="summary-panel-header">
-                    <span class="summary-panel-title">Median MDE</span>
-                    <span class="summary-panel-subtitle">Minimum Detectable Effect at 80% power</span>
-                </div>
-                <div class="summary-metric-value" id="medianMdeAt80Value"></div>
-                <div class="summary-metric-median"><span id="medianMdeCountValue"></span></div>
             </div>
             <div class="summary-divider"></div>
             <div class="summary-panel summary-panel-stat" id="missRatePanel">
@@ -281,10 +275,10 @@
             </button>
             <button class="tab active" data-tab="almost-significant">
                 <span class="tab-icon-wrap">
-                    <img src="images/iconAlmostSig.png" data-default="images/iconAlmostSig.png" data-selected="images/iconAlmostSig_Sel.png" alt="Almost Significant" class="tab-icon">
+                    <img src="images/iconAlmostSig.png" data-default="images/iconAlmostSig.png" data-selected="images/iconAlmostSig_Sel.png" alt="Almost Stat-Sig" class="tab-icon">
                     <span class="tab-count-badge" data-count-for="almost-significant" style="display: none;">0</span>
                 </span>
-                <span class="tab-label">Almost Significant</span>
+                <span class="tab-label">Almost Stat-Sig</span>
             </button>
             <button class="tab" data-tab="lemon">
                 <span class="tab-icon-wrap">
@@ -865,10 +859,23 @@
         // With no recorded method, only a non-default hypothesis is shown (its
         // badge alone, e.g. "NON-INF"): an unrecorded method isn't claimed,
         // but a deliberately one-sided test still says so. Neither: empty.
+        // How many arms the test had, under its method: "A/B", "A/B/C", up to
+        // "A/B/C/D", then "5 ARMS". One per comparison with control, plus control.
+        function renderTestArms(item) {
+            if (!item) return '';
+            const extras = item.additionalComparisons || [];
+            const arms = 2 + extras.length;
+            const label = arms <= 4 ? 'ABCD'.slice(0, arms).split('').join('/') : `${arms} arms`;
+            const names = ['control', 'test', ...extras.map(c => c.variationName || 'variant')];
+            const tip = arms === 2 ? 'A/B test: control and one variant.' : `${arms} arms: ${names.join(', ')}.`;
+            return `<span class="test-arms" data-tip="${escapeAttr(tip)}">${label}</span>`;
+        }
+
         function renderTestMethodCell(item = null) {
             const icon = TEST_METHOD_ICONS[item?.testMethod];
             const hypothesisSet = item?.hypothesis && item.hypothesis !== 'two-sided';
-            if (!icon && !hypothesisSet) return `<td class="col-method">${emptyCell()}</td>`;
+            const arms = renderTestArms(item);
+            if (!icon && !hypothesisSet) return `<td class="col-method">${arms ? `<span class="test-method">${arms}</span>` : emptyCell()}</td>`;
             const hyp = TEST_HYPOTHESIS_ICONS[item.hypothesis] || TEST_HYPOTHESIS_ICONS['two-sided'];
             const margin = item.hypothesis === 'non-inferiority' && item.niMarginUsed
                 ? ` Margin: −${item.niMarginUsed}% (${item.niMargin > 0 ? 'set on the test' : 'from the MDE input'}).`
@@ -876,7 +883,7 @@
             const methodTip = icon ? `${icon.title}. ` : 'Method not recorded (read as sequential under As reported). ';
             return `<td class="col-method"><span class="test-method" data-tip="${escapeAttr(`${methodTip}${hyp.title}.${margin}`)}">`
                 + `<span class="test-method-icons">${icon ? renderTestMethodIcon(icon) : ''}${renderTestMethodIcon(hyp)}</span>`
-                + `<span class="test-method-label">${icon ? `${icon.short} / ` : ''}${hyp.label}</span></span></td>`;
+                + `<span class="test-method-label">${icon ? `${icon.short} / ` : ''}${hyp.label}</span>${arms}</span></td>`;
         }
 
         // Compute metric display properties from raw values
@@ -1005,15 +1012,16 @@
             const days = daysRunning(d);
             if (days == null || days >= BRIEF_RUN_DAYS) return null;
             return days < SHORT_RUN_DAYS
-                ? { days, label: `${formatDayCount(days)}-day run`, cls: 'sample-run-short',
+                ? { days, cls: 'sample-run-short',
                     tip: `Ran only ${formatDays(days)}: no full weekly cycle, and short runs are where early stopping inflates effects. Platforms advise at least 1-2 full weeks.` }
-                : { days, label: formatDays(days), cls: 'sample-run-brief',
+                : { days, cls: 'sample-run-brief',
                     tip: `Ran ${formatDays(days)}: under two full weekly cycles, the 1-2 weeks platforms advise.` };
         }
 
         // The Started column: the start date (the end date when no start is
         // recorded), how long the test ran underneath, and the exact dates on
-        // hover.
+        // hover. A short run is flagged right there: amber under 7 days, a
+        // little stronger under 14, with why in its tooltip (see shortRun).
         function renderStartedCell(item) {
             const start = item.startDate || null;
             const end = item.date || null;
@@ -1023,16 +1031,22 @@
                 ? `${formatLaunchDate(start)} to ${formatLaunchDate(end)}${days ? ` (${formatDays(days)})` : ''}`
                 : `Ended ${formatLaunchDate(end)}; no start date recorded`;
             return `<span class="launch-date-value" data-tip="${escapeAttr(tip)}">${formatLaunchDate(start || end)}</span>`
-                + (days ? `<span class="run-days">${formatDays(days)}</span>` : '');
+                + (days ? runDaysLabel(item, days) : '');
+        }
+
+        function runDaysLabel(item, days) {
+            const run = shortRun(item);
+            return run
+                ? `<span class="run-days ${run.cls}" data-tip="${escapeAttr(run.tip)}">${formatDays(days)}</span>`
+                : `<span class="run-days">${formatDays(days)}</span>`;
         }
 
         // Sample size, then small lines under it: the prereg alert (when
-        // there is one), the average daily rate (when the dates allow), and
-        // the run length when it was short.
+        // there is one) and the average daily rate (when the dates allow).
+        // How long it ran is in the Started column.
         function renderSampleCell(d) {
             const prereg = preregAlert(d);
             const perDay = samplePerDay(d);
-            const run = shortRun(d);
             const count = formatNumber(d.sampleSize);
             if (!prereg && perDay == null) return `<div class="sample-size">${count}</div>`;
             return `<div class="sample-size-col">
@@ -1043,13 +1057,40 @@
                 ${perDay != null
                     ? `<span class="sample-size-rate" data-tip="Averaged over ${formatDays(daysRunning(d))}, ${formatLaunchDate(d.startDate)} to ${formatLaunchDate(d.date)}.">${formatSamplePerDay(perDay)}</span>`
                     : ''}
-                ${run
-                    ? `<span class="sample-size-rate ${run.cls}" data-tip="${escapeAttr(run.tip)}">${run.label}</span>`
-                    : ''}
             </div>`;
         }
 
         // Render the shared metric/pvalue/sample/power cells as HTML string
+        // A metric's name without its bracketed details ("Checkout started", not
+        // "Checkout started (cart_viewed → checkout_started)"); the
+        // full name and its type go in the tooltip. A name that is all
+        // brackets stays as it is.
+        function shortMetricLabel(label) {
+            const short = String(label || '').replace(/\s*\([^()]*\)/g, '').replace(/\s{2,}/g, ' ').trim();
+            return short || String(label || '');
+        }
+
+        function metricLabelHtml(label, type, shown) {
+            if (!shown) return '';
+            const short = shortMetricLabel(label);
+            const full = [label, type ? `${type} metric` : ''].filter(Boolean).join(' · ');
+            const tip = full && full !== short ? ` data-tip="${escapeAttr(full)}"` : '';
+            return `<span class="metric-label"${tip}>${escapeHtml(short)}</span>`;
+        }
+
+        // "202 / 5,198" over "49 / 1,688": each arm's events out of its
+        // visitors, test first (green or red with the effect it produced),
+        // then control, under the metric (as the sample size has its per-day
+        // rate). Only when the platform gave them (PostHog).
+        function metricCountsHtml(arms, effectCls = '') {
+            const t = arms?.test, c = arms?.control;
+            if (!t || !c || t.events == null || c.events == null || !t.visitors || !c.visitors) return '';
+            const count = n => Math.round(n).toLocaleString('en-US');
+            const visitors = n => n >= 10000 ? `${Math.round(n / 1000)}k` : count(n);
+            const tip = `Test: ${count(t.events)} events from ${count(t.visitors)} visitors. Control: ${count(c.events)} from ${count(c.visitors)}.`;
+            return `<span class="metric-counts" data-tip="${escapeAttr(tip)}"><span class="metric-counts-test${effectCls === 'metric-positive' ? ' is-up' : effectCls === 'metric-negative' ? ' is-down' : ''}">${count(t.events)} / ${visitors(t.visitors)}</span><br>${count(c.events)} / ${visitors(c.visitors)}</span>`;
+        }
+
         function renderMetricCells(d) {
             const pm = metricProps(d.primaryMetric, d.primaryMetricLabel);
             const sm = metricProps(d.secondaryMetric, d.secondaryMetricLabel);
@@ -1058,14 +1099,16 @@
                 <td class="col-metric">
                     <div class="metric-container ${pm.cls}">
                         <span class="${pm.cls}">${pm.valueDisplay}</span>
-                        <span class="metric-label">${pm.labelDisplay}${d.primaryMetricType && (pm.labelDisplay || pm.valueDisplay) ? ` (${d.primaryMetricType})` : ''}</span>
+                        ${metricLabelHtml(pm.labelDisplay, d.primaryMetricType, pm.labelDisplay || pm.valueDisplay)}
+                        ${metricCountsHtml(d.primaryArms, pm.cls)}
                     </div>
                 </td>
                 ${pvalueCell('col-metric-p', d.pvalue, d.pvalueEstimated, d, d.pvalueCorrectionInfo, d.pvalueMissingReason)}
                 <td class="col-secondary">
                     <div class="metric-container secondary-metric ${sm.cls}">
                         <span class="${sm.cls}">${sm.valueDisplay}</span>
-                        <span class="metric-label">${sm.labelDisplay}${d.secondaryMetricType && (sm.labelDisplay || sm.valueDisplay) ? ` (${d.secondaryMetricType})` : ''}</span>
+                        ${metricLabelHtml(sm.labelDisplay, d.secondaryMetricType, sm.labelDisplay || sm.valueDisplay)}
+                        ${metricCountsHtml(d.secondaryArms, sm.cls)}
                     </div>
                 </td>
                 ${pvalueCell('col-secondary-p', d.secondaryPvalue, d.secondaryPvalueEstimated, null, d.secondaryPvalueCorrectionInfo, d.secondaryPvalueMissingReason)}
@@ -1456,7 +1499,7 @@
                 subtitle: 'Your rerun list, ready to share.'
             },
             'almost-significant': {
-                title: 'Your "Almost" Significant Tests',
+                title: 'Your "Almost" Stat-Sig Tests',
                 subtitle: 'Likely worth replicating and running with more power.',
                 countSubtitle: (matchCount, totalCount) =>
                     `${matchCount} out of ${totalCount} experiments likely worth replicating and running with more power.`,
@@ -1464,11 +1507,10 @@
                     minEffect: { value: 0, step: 0.5, suffix: '%' },
                     pMin: { value: 0.05, step: 0.01, min: 0, max: 1 },
                     pMax: { value: 0.15, step: 0.01, min: 0, max: 1 },
-                    // A row already marked Shipped has had its call made, so it drops
-                    // out by default -- this tab is about tests still worth another
-                    // look, not ones already decided. Editable like the thresholds,
-                    // in case someone wants to see shipped tests too.
-                    decisionFilter: { value: 'Not Shipped', options: ['Not Shipped', 'Shipped', 'Either'] }
+                    // Shipped or not: an almost-significant result is worth another
+                    // look either way (a shipped one may rest on a shaky call).
+                    // Editable like the thresholds, to narrow it to one.
+                    decisionFilter: { value: 'Either', options: ['Not Shipped', 'Shipped', 'Either'] }
                 },
                 template: p => [
                     'Highlight when', { param: 'decisionFilter' },
@@ -1681,8 +1723,8 @@
         }
 
         // Rows whose rerun panel is open but not yet added to the list, by
-        // selection key. Opening the panel commits nothing: only its Rerun button
-        // creates an instance. Session-only; a draft's contents survive closing
+        // selection key. Opening the panel commits nothing: only its Save
+        // decision button creates an instance. Session-only; a draft's contents survive closing
         // and reopening the panel, but not a reload.
         const openRerunDrafts = new Set();
 
@@ -1691,6 +1733,10 @@
         // -> instance id. The panel then edits that entry and shows the "rerun"
         // decision as made. Session-only, like open drafts.
         const openEntryPanels = new Map();
+
+        // Rerun tab entries whose panel was collapsed with their type tile, by
+        // instance id (every entry's panel shows there otherwise). Session-only.
+        const collapsedEntryPanels = new Set();
 
         // Rows checked for "Rerun as Compound", by selection key. Independent of
         // whether a row's draft panel is open -- checking a row is a separate
@@ -1722,7 +1768,14 @@
                 return tableBody.querySelector(
                     `tr[data-selection-key="${CSS.escape(selectionKey)}"]:not([data-instance-id])`);
             }
-            return tableBody.querySelector(`tr[data-instance-id="${CSS.escape(entryKey)}"]`);
+            const own = tableBody.querySelector(`tr[data-instance-id="${CSS.escape(entryKey)}"]`);
+            if (own) return own;
+            // On a scenario tab an entry has no row of its own: its test's row
+            // shows it while the panel is open on it.
+            const selectionKey = selectionKeyForEntry(entryKey);
+            if (!selectionKey || openEntryPanels.get(selectionKey) !== entryKey) return null;
+            return tableBody.querySelector(
+                `tr[data-selection-key="${CSS.escape(selectionKey)}"]:not([data-instance-id])`);
         }
 
         function rerunInstanceCount(selectionKey) {
@@ -1769,6 +1822,12 @@
         // dropped, so the map never accumulates empty entries.
         function updateDetail(key, patch) {
             if (!key) return;
+            // Saves from when "Same as original + Meta-analyze" was its own
+            // type: now Same as original with the meta-analysis ticked.
+            if (patch.type === 'meta-analyze') patch = { ...patch, type: undefined, metaAnalyze: true };
+            // ...and from when "Exploratory + Confirmatory" was: now Exploratory
+            // with the confirmation ticked.
+            if (patch.type === 'exploratory-confirmatory') patch = { ...patch, type: 'exploratory', confirmatory: true };
             const record = { ...detailFor(key) };
             Object.entries(patch).forEach(([field, value]) => {
                 const empty = value == null || value === ''
@@ -1780,51 +1839,6 @@
             else rerunDetails.delete(key);
         }
 
-        // Each tagged column carries one toggle asking the same question: is this
-        // the thing you would change on a rerun? What to change it to is a
-        // decision for the notes field, not for more buttons. `column` names the
-        // header's column class, so the toggle follows its column wherever it sits.
-        const RERUN_TAG_GROUPS = [
-            {
-                label: 'Change',
-                // The change description sits under the name, so its toggle does too.
-                column: 'col-name',
-                tags: [
-                    { id: 'change-adjust', label: 'Adjust' }
-                ]
-            },
-            {
-                // e.g. moving to sequential to stop early, or to fixed for a
-                // cleaner power plan.
-                label: 'Method',
-                column: 'col-method',
-                tags: [
-                    { id: 'method-adjust', label: 'Adjust' }
-                ]
-            },
-            {
-                label: 'Metric',
-                column: 'col-metric',
-                tags: [
-                    { id: 'metric-adjust', label: 'Adjust' }
-                ]
-            },
-            {
-                label: 'Power',
-                column: 'col-power',
-                tags: [
-                    { id: 'power-adjust', label: 'Adjust' }
-                ]
-            },
-            {
-                label: 'Trigger',
-                column: 'col-trigger',
-                tags: [
-                    { id: 'trigger-adjust', label: 'Adjust' }
-                ]
-            }
-        ];
-
         // How the rerun should be structured. `variants` draws the little A/B/C
         // diagram: `muted` is a low-powered arm, `strong` an emphasised one, and
         // `split` marks where one test ends and the follow-up begins.
@@ -1835,72 +1849,45 @@
                 label: 'Same as original',
                 statement: 'Rerun same as original',
                 description: 'Rerun the experiment as it was.',
-                // No diagram: the structure is unchanged, so there is nothing to
-                // show. The circles are there to describe a *new* shape.
+                // Its diagram is the original test's own arms (A/B, A/B/C...),
+                // filled in per test by typeVariants().
                 variants: [],
-                icon: '='
-            },
-            {
-                id: 'meta-analyze',
-                label: 'Same as original + Meta-analyze',
-                statement: 'Rerun same as original + meta-analyze',
-                description: 'Combine with the original run for more power.',
-                variants: [
-                    { text: 'A' }, { text: 'B' },
-                    { split: true }, { text: 'A' }, { text: 'B' }
-                ],
-                icon: '+='
+                mirrorsOriginal: true
             },
             {
                 id: 'single-variable',
                 label: 'Single-Variable',
                 statement: 'Rerun as a single-variable test',
                 description: 'Single change A/B test.',
-                variants: [{ text: 'A' }, { text: 'B' }],
-                icon: 'A/B'
+                variants: [{ text: 'A' }, { text: 'B' }]
             },
             {
                 id: 'exploratory',
                 label: 'Exploratory',
                 statement: 'Rerun as an exploratory test',
                 description: 'Several variations tested at once.',
-                variants: [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }],
-                icon: 'ABC'
-            },
-            {
-                id: 'exploratory-confirmatory',
-                label: 'Exploratory + Confirmatory',
-                statement: 'Rerun as exploratory + confirmatory tests',
-                description: 'Lower power first, higher power second.',
-                variants: [
-                    { text: 'A' }, { text: 'b', muted: true }, { text: 'c', muted: true },
-                    { split: 'sequence' }, { text: 'A' }, { text: 'B' }
-                ],
-                icon: 'x→x'
+                variants: [{ text: 'A' }, { text: 'B' }, { text: 'C' }, { text: 'D' }]
             },
             {
                 id: 'leap-compound',
                 label: 'Leap Compound',
                 statement: 'Rerun as a leap compound',
                 description: 'Multiple simultaneous changes in one variant.',
-                variants: [{ text: 'A' }, { text: 'B', strong: true }],
-                icon: 'x+y+z'
+                variants: [{ text: 'A' }, { text: 'B', strong: true }]
             },
             {
                 id: 'intensify',
                 label: 'Intensify',
                 statement: 'Rerun with the change intensified',
                 description: 'The same change, turned up.',
-                variants: [{ text: 'A' }, { text: 'B*2' }],
-                icon: 'x*2'
+                variants: [{ text: 'A' }, { text: 'B*2' }]
             },
             {
                 id: 'reduce',
                 label: 'Reduce',
                 statement: 'Rerun with the change reduced',
                 description: 'The same change, turned down.',
-                variants: [{ text: 'A' }, { text: 'B/2' }],
-                icon: 'x/2'
+                variants: [{ text: 'A' }, { text: 'B/2' }]
             },
             {
                 id: 'remove',
@@ -1908,44 +1895,39 @@
                 statement: 'Rerun with the element removed',
                 description: 'Take the element away entirely.',
                 // The empty set marks the arm where the element is gone.
-                variants: [{ text: 'A' }, { text: '∅', muted: true }],
-                icon: '∅'
+                variants: [{ text: 'A' }, { text: '∅', muted: true }]
             },
             {
                 id: 'invert',
                 label: 'Invert',
                 statement: 'Rerun with the change inverted',
                 description: 'Do the opposite of the original change.',
-                variants: [{ text: 'A' }, { text: '−B' }],
-                icon: '−x'
+                variants: [{ text: 'A' }, { text: '−B' }]
             },
             {
                 id: 'intensity',
                 label: 'Elasticity',
                 statement: 'Rerun as an elasticity test',
                 description: 'One change at varying strengths.',
-                variants: [{ text: 'A' }, { text: 'B+' }, { text: 'B++' }],
-                icon: 'x++'
+                variants: [{ text: 'A' }, { text: 'B+' }, { text: 'B++' }]
             },
             {
                 id: 'cascade',
                 label: 'Cascade',
                 statement: 'Rerun as a cascade',
                 description: 'Each change builds on the last.',
-                variants: [{ text: 'A' }, { text: 'B' }, { text: 'B+C' }],
-                icon: 'x→x\''
+                variants: [{ text: 'A' }, { text: 'B' }, { text: 'B+C' }]
             },
             // Decisions rather than test designs: some candidates don't need
-            // another run, just acting on. Grouped under "Decide" in the
-            // dropdown; no diagram, since there's no new test to draw.
+            // another run, just acting on. The 'Decide' group: offered in the
+            // panel's Decision row, not as tiles.
             {
                 id: 'ship-it',
                 label: 'Ship it',
                 statement: 'Ship it without a rerun',
                 group: 'Decide',
                 description: 'No rerun: roll the winning variant out.',
-                variants: [],
-                icon: '✓'
+                variants: []
             },
             {
                 id: 'unship-it',
@@ -1953,17 +1935,13 @@
                 statement: 'Unship it without a rerun',
                 group: 'Decide',
                 description: 'No rerun: roll back to the original.',
-                variants: [],
-                icon: '↩'
+                variants: []
             }
         ];
 
-        // SVG renderings of the same glyphs each type already carries (see
-        // `icon` above) -- the typed string in a fixed-size tile never fit
-        // "x+y+z" at a legible size, so these draw the same characters with
-        // real control over size, weight and centring instead of inventing a
-        // separate picture language. One <text> element per glyph, tuned per
-        // string length so every tile reads clearly regardless of width.
+        // Each type's glyph, drawn as SVG text rather than typed into the tile,
+        // for real control over size, weight and centring. One <text> element
+        // per glyph, its size tuned to the string's length.
         function glyphSvg(text, fontSize, fontWeight = 700) {
             // font-variant-emoji: text stops Windows swapping symbols like
             // &#8709; and &#8594; for a colour emoji glyph, which ignores
@@ -1975,40 +1953,121 @@
             // Lighter weight: at this size, these solid/blocky shapes read
             // bolder than the thinner multi-character glyphs below even at
             // the standard 700, so they get 500 to match that visual weight.
-            'same-as-original': glyphSvg('=', 16, 500),
-            'meta-analyze': glyphSvg('+=', 13, 500),
-            'single-variable': glyphSvg('A/B', 10),
-            exploratory: glyphSvg('ABC', 9),
-            'exploratory-confirmatory': glyphSvg('x&#8594;x', 8.5),
-            'leap-compound': glyphSvg('x+y+z', 7),
-            intensify: glyphSvg('x*2', 10.5),
-            reduce: glyphSvg('x/2', 10.5),
-            remove: glyphSvg('&#8709;', 15, 500),
-            invert: glyphSvg('&#8722;x', 11.5),
-            intensity: glyphSvg('x++', 10),
-            cascade: glyphSvg('x&#8594;x&#8217;', 7.5),
-            'ship-it': glyphSvg('&#10003;', 14, 500),
-            'unship-it': glyphSvg('&#8617;', 14, 500)
+            'same-as-original': glyphSvg('=', 18, 500),
+            'single-variable': glyphSvg('A/B', 11.5),
+            exploratory: glyphSvg('ABC', 10.5),
+            'leap-compound': glyphSvg('B+C', 10.5),
+            intensify: glyphSvg('B*2', 11),
+            reduce: glyphSvg('B/2', 11.5),
+            remove: glyphSvg('&#8709;', 17, 500),
+            invert: glyphSvg('&#8722;B', 13),
+            intensity: glyphSvg('B++', 11.5),
+            cascade: glyphSvg('B&#8594;B&#8217;', 8.5),
+            'ship-it': glyphSvg('&#10003;', 16, 500),
+            'unship-it': glyphSvg('&#8617;', 16, 500)
         };
 
         const RERUN_TYPE_BY_ID = new Map(RERUN_TYPES.map(t => [t.id, t]));
+
+        // Meta-analysis is a choice on top of a design, not a design of its
+        // own: pooling the rerun with the original run. It only makes sense
+        // when the rerun tests the same change, so only these types offer it.
+        // Two kinds. The same change (Same as original, Single-Variable):
+        // one sharper estimate of its effect, so the power plan counts the
+        // original's visitors. The same idea at another strength, or undone
+        // (the rest but Exploratory, whose variations are new ideas): pooled
+        // for whether the idea works at all, with random effects since the
+        // effects are meant to differ, Remove and Invert sign-flipped; little
+        // power gained, so the plan stays a plain rerun.
+        const META_SAME_CHANGE_TYPES = new Set(['same-as-original', 'single-variable']);
+        const META_SAME_IDEA_TYPES = new Set(['leap-compound', 'intensify', 'reduce', 'remove', 'invert', 'intensity', 'cascade']);
+        const META_ANALYZE_TYPES = new Set([...META_SAME_CHANGE_TYPES, ...META_SAME_IDEA_TYPES]);
+        const META_GLYPH_SVG = glyphSvg('+=', 15, 500);
+
+        function metaAnalyzeFor(key) {
+            return Boolean(detailFor(key).metaAnalyze) && META_ANALYZE_TYPES.has(rerunTypeFor(key));
+        }
+
+        // Only pooling the same change adds the original's visitors to a plan.
+        function metaPoolsSample(key) {
+            return metaAnalyzeFor(key) && META_SAME_CHANGE_TYPES.has(rerunTypeFor(key));
+        }
+
+        // "Confirm the winner": a two-stage strategy on top of any design with
+        // several variations to choose between (3+ arms; Same as original when
+        // the original had them). The variations run at lower power, then the
+        // most promising one is confirmed in a high-powered A/B.
+        const CONFIRM_GLYPH_SVG = glyphSvg('BC&#8594;B', 8);
+
+        function confirmAllowed(typeId, selectionKey) {
+            const type = RERUN_TYPE_BY_ID.get(typeId);
+            return Boolean(type) && !type.group
+                && typeVariants(type, selectionKey).filter(v => !v.split).length >= 3;
+        }
+
+        function confirmatoryFor(key) {
+            return Boolean(detailFor(key).confirmatory) && confirmAllowed(rerunTypeFor(key), selectionKeyForEntry(key));
+        }
+
+        // The experiment an entry key (instance id or draft key) belongs to.
+        function selectionKeyForEntry(key) {
+            if (String(key).startsWith('draft:')) return String(key).slice('draft:'.length);
+            return rerunInstances.find(inst => inst.id === key)?.key
+                || hiddenReruns.find(entry => entry.id === key)?.key
+                || null;
+        }
+
+        // A type's diagram circles: "Same as original" draws the test's own
+        // arms (A/B, A/B/C, ...), the rest their fixed shape.
+        function typeVariants(type, selectionKey) {
+            if (!type?.mirrorsOriginal) return type?.variants || [];
+            const item = selectionKey ? experimentForSelectionKey(selectionKey.split('::')[0]) : null;
+            const arms = 2 + (item?.additionalComparisons?.length || 0);
+            return arms <= 6 ? 'ABCDEF'.slice(0, arms).split('').map(text => ({ text })) : [{ text: 'A' }, { text: `${arms - 1}×` }];
+        }
+
+        // The type's icon for an entry: "Same as original" pooled with the
+        // original shows "+=".
+        function rerunTypeIconSvg(key) {
+            const typeId = rerunTypeFor(key);
+            if (confirmatoryFor(key)) return CONFIRM_GLYPH_SVG;
+            if (typeId === 'same-as-original' && metaAnalyzeFor(key)) return META_GLYPH_SVG;
+            return RERUN_TYPE_ICON_SVG[typeId] || '';
+        }
+
+        // The type's name and phrase for an entry, with the original's shape
+        // and the meta-analysis when chosen: "Rerun same as original (A/B/C)
+        // + meta-analyze".
+        function rerunTypeLabel(key) {
+            const type = RERUN_TYPE_BY_ID.get(rerunTypeFor(key));
+            return type ? type.label + (confirmatoryFor(key) ? ' + Two-stage' : '') + (metaAnalyzeFor(key) ? ' + Meta-analyze' : '') : '';
+        }
+
+        function rerunTypeStatement(key) {
+            const type = RERUN_TYPE_BY_ID.get(rerunTypeFor(key));
+            if (!type) return '';
+            const shape = type.mirrorsOriginal
+                ? typeVariants(type, selectionKeyForEntry(key)).map(v => v.text).join('/')
+                : '';
+            return type.statement + (shape && shape !== 'A/B' ? ` (${shape})` : '')
+                + (confirmatoryFor(key) ? ', in two stages: the winner confirmed in an A/B' : '')
+                + (metaAnalyzeFor(key) ? ' + meta-analyze' : '');
+        }
         // A rerun repeats the original unless you say otherwise, so this is the
         // default rather than an empty prompt.
         const DEFAULT_RERUN_TYPE = 'same-as-original';
 
         // A tab's own best guess at how its rerun should be structured: `default`
         // pre-fills a fresh draft (overridden the moment someone picks anything
-        // else), and `alternates` are bolded in the dropdown as other options
-        // worth considering for that scenario. The dropdown itself still offers
-        // every type either way.
+        // else), and it and the `alternates` are the bold tiles, other designs
+        // worth considering for that scenario. Every design is offered either way.
         const TAB_RECOMMENDED_RERUN_TYPES = {
-            'almost-significant': { default: 'meta-analyze', alternates: ['leap-compound'] },
+            // Almost there: the same test again, pooled with the original.
+            'almost-significant': { default: DEFAULT_RERUN_TYPE, metaAnalyze: true, alternates: ['leap-compound'] },
             lemon: { default: 'intensity', alternates: ['intensify', 'leap-compound'] },
             'big-losers': { default: 'invert', alternates: ['reduce', 'remove'] },
-            // A shaky shipped win, or a promising unshipped one, may just need
-            // its decision reversed rather than another run.
-            'false-pos': { default: DEFAULT_RERUN_TYPE, alternates: ['unship-it'] },
-            'false-neg': { default: DEFAULT_RERUN_TYPE, alternates: ['ship-it'] }
+            'false-pos': { default: DEFAULT_RERUN_TYPE, alternates: [] },
+            'false-neg': { default: DEFAULT_RERUN_TYPE, alternates: [] }
         };
 
         function rerunTypeFor(key) {
@@ -2024,130 +2083,281 @@
 
         // The A/B/C diagram for a type, as spans rather than an image so it stays
         // crisp and picks up the surrounding colour.
-        function buildVariantDiagram(type) {
+        function buildVariantDiagram(type, selectionKey, confirm = false, meta = false) {
+            // Confirmed: the variations at lower power (faded), then the
+            // winner's A/B.
+            let variants = confirm
+                ? [...typeVariants(type, selectionKey).map((v, i) => i === 0 || v.split ? v : { ...v, muted: true, strong: false }),
+                    { split: 'sequence' }, { text: 'A' }, { text: 'B' }]
+                : typeVariants(type, selectionKey);
+            // Meta-analyzed: the original's own arms first (faded: the past
+            // run it's pooled with), then the rerun.
+            if (meta) {
+                const past = typeVariants(RERUN_TYPE_BY_ID.get('same-as-original'), selectionKey)
+                    .map(v => ({ ...v, muted: true, strong: false }));
+                variants = [...past, { split: 'sequence' }, ...variants];
+            }
             return el('span', { class: 'rerun-type-variants', 'aria-hidden': 'true' },
-                type.variants.map(variant => variant.split
+                variants.map(variant => variant.split
                     // '+' for combining two runs (meta-analyze); '→' for one
-                    // run following from another (exploratory-confirmatory,
+                    // run following from another (a confirmed winner,
                     // cascade's own A→B arms stay as separate circles).
                     ? el('span', { class: 'rerun-type-split', textContent: variant.split === 'sequence' ? '→' : '+' })
                     : el('span', {
                         class: 'rerun-type-variant'
+                            + (variant.text === 'A' ? ' is-control' : '')
                             + (variant.muted ? ' is-muted' : '')
                             + (variant.strong ? ' is-strong' : ''),
                         textContent: variant.text
                     })));
         }
 
-        // A <select> carries the choice for keyboard and screen-reader users; the
-        // diagram beside it is presentation, redrawn whenever the choice changes.
-        // Sits at the right end of the notes block: the dropdown with the chosen
-        // type's description beneath it, and that type's A/B/C diagram alongside.
-        // Descriptions live under the control rather than inside the option text,
-        // which keeps the closed dropdown short.
+        // Every test design on show as a tile (its A/B/C diagram over its
+        // name), since the design is the panel's main decision: a radio group
+        // of buttons, the chosen one filled. The designs first, then each group
+        // (Decide) after a thin divider. The chosen design's description sits
+        // under the tiles; each tile's own is its tooltip.
+        // A design's A/B/C diagram, or for a decision (Ship it, Unship it: no
+        // arms) the glyph the row's own icon shows.
+        function tileDiagram(type, selectionKey, confirm = false, meta = false) {
+            const holder = el('span', { class: 'rerun-type-tile-diagram' });
+            if (typeVariants(type, selectionKey).length) holder.appendChild(buildVariantDiagram(type, selectionKey, confirm, meta));
+            else holder.innerHTML = RERUN_TYPE_ICON_SVG[type.id] || '';
+            return holder;
+        }
+
+        // What the entry decides: a rerun (of some design), or a decision
+        // that needs no run (Ship it, Unship it: the 'Decide' group of
+        // RERUN_TYPES, stored as the type like any other).
+        const RERUN_DECISIONS = [
+            { id: 'rerun', label: 'Rerun', tip: 'Run it again, in the design below.' },
+            ...RERUN_TYPES.filter(t => t.group === 'Decide').map(t => ({ id: t.id, label: t.label, tip: t.description })),
+            { id: 'decline', label: 'Don’t rerun', tip: 'Not worth another run. The notes are kept as the reason.' }
+        ];
+
+        // A decision picked in the Decision row but not yet saved with the
+        // panel's Save decision button, by entry key: 'decline', or 'type'
+        // (one of the others, over a saved Don't rerun). Session-only.
+        const chosenDecision = new Map();
+
+        function forgetChosenDecisions(selectionKey) {
+            [...chosenDecision.keys()].forEach(k => {
+                if (selectionKeyForEntry(k) === selectionKey) chosenDecision.delete(k);
+            });
+        }
+
+        function decisionFor(key) {
+            const chosen = chosenDecision.get(key);
+            if (chosen === 'decline') return 'decline';
+            if (!chosen && String(key).startsWith('draft:') && isDeclined(selectionKeyForEntry(key))) return 'decline';
+            const type = RERUN_TYPE_BY_ID.get(rerunTypeFor(key));
+            return type?.group === 'Decide' ? type.id : 'rerun';
+        }
+
+        // Don't rerun can't be chosen while other reruns are planned for the
+        // test: switching would silently drop them.
+        function declineBlockedTip(key) {
+            const selectionKey = selectionKeyForEntry(key);
+            const planned = rerunInstanceCount(selectionKey);
+            const own = String(key).startsWith('draft:') ? 0 : 1;
+            if (planned - own <= 0) return '';
+            return own
+                ? `${planned} reruns planned. Remove the others on the Rerun tab first.`
+                : 'Already planned for rerun. Remove its entries on the Rerun tab first.';
+        }
+
+        // The panel's first choice, as a segmented row; Test type and the
+        // power plan show only for a rerun.
+        function buildDecisionRow(key) {
+            const current = decisionFor(key);
+            const blocked = declineBlockedTip(key);
+            return el('div', { class: 'rerun-decision', dataset: { entryKey: key } }, [
+                el('div', { class: 'rerun-panel-label', textContent: 'Decision' }),
+                el('div', { class: 'rerun-decision-options', role: 'radiogroup', 'aria-label': 'Decision' },
+                    // Don't rerun is left out while other reruns are planned
+                    // (switching would drop them).
+                    RERUN_DECISIONS.filter(d => !(d.id === 'decline' && blocked && current !== 'decline')).map(d => el('button', {
+                        type: 'button',
+                        role: 'radio',
+                        class: 'rerun-decision-btn' + (d.id === current ? ' is-selected' : ''),
+                        'aria-checked': String(d.id === current),
+                        textContent: d.label,
+                        'data-tip': d.tip,
+                        dataset: { entryKey: key, decision: d.id }
+                    })))
+            ]);
+        }
+
+        // After a decision changes: the decision row, the type picker and the
+        // plan (shown or hidden) and the panel's buttons, in place.
+        function refreshDecisionPanel(entryKey, focusDecision) {
+            const oldRow = document.querySelector(`#tableBody .rerun-decision[data-entry-key="${CSS.escape(entryKey)}"]`);
+            const card = oldRow?.closest('.rerun-plan-card');
+            if (!card) return;
+            const freshRow = buildDecisionRow(entryKey);
+            oldRow.replaceWith(freshRow);
+            if (focusDecision) freshRow.querySelector(`[data-decision="${focusDecision}"]`)?.focus();
+            rebuildTypePicker(entryKey);
+            const isRerun = decisionFor(entryKey) === 'rerun';
+            const picker = card.querySelector('.rerun-type-picker');
+            if (picker) picker.hidden = !isRerun;
+            const plan = card.querySelector('.rerun-plan');
+            if (plan) plan.hidden = !isRerun;
+            // The test's own row: the panel's row follows it (an open entry on
+            // a scenario tab has no row of its own).
+            const row = rowForEntryKey(entryKey) || card.closest('tr')?.previousElementSibling;
+            const slot = card.querySelector('.rerun-panel-action-slot');
+            if (row && slot) slot.replaceChildren(...[buildRerunPanelAction(row, rowRerunState(row))].filter(Boolean));
+        }
+
+        // Saved entries whose design grid was opened with Change (session-only).
+        const expandedTypePickers = new Set();
+
         function buildRerunTypePicker(key) {
             const current = rerunTypeFor(key);
             const type = RERUN_TYPE_BY_ID.get(current);
-            const selectId = 'rerun-type-' + encodeURIComponent(key);
+            const selectionKey = selectionKeyForEntry(key);
 
-            // Options for the entry's own origin tab's default and alternates
-            // are bolded, so the types most likely to fit this scenario stand
-            // out without hiding the rest of the list.
+            // The entry's origin tab's default and alternates are bolded, so the
+            // designs most likely to fit this scenario stand out.
             const recommended = TAB_RECOMMENDED_RERUN_TYPES[detailFor(key).origin];
             const recommendedIds = recommended
                 ? new Set([recommended.default, ...recommended.alternates])
                 : null;
 
-            // Label only: the description is shown beneath the control.
-            const option = t => el('option', {
-                value: t.id,
-                textContent: t.label,
-                selected: t.id === current,
-                class: recommendedIds?.has(t.id) ? 'rerun-type-option-recommended' : null
-            });
-            // Test designs first, then each group (Decide) set off by a divider
-            // line rather than a heading row. The divider is a disabled option
-            // drawn with box-drawing characters, not an <hr>: the browser paints
-            // the open list itself and ignores CSS on an <hr> there, while it
-            // does honour an option's text colour.
-            const groups = [...new Set(RERUN_TYPES.filter(t => t.group).map(t => t.group))];
-            const divider = () => el('option', {
-                class: 'rerun-type-divider',
-                disabled: true,
-                textContent: '─'.repeat(28),
-                'aria-hidden': 'true'
-            });
-            const select = el('select', {
-                // A chosen structure reads as a decision, so it fills like the tag
-                // toggles do; the default stays quiet.
-                class: 'rerun-type-select' + (current !== DEFAULT_RERUN_TYPE ? ' is-set' : ''),
-                id: selectId,
-                dataset: { entryKey: key }
-            }, [
-                ...RERUN_TYPES.filter(t => !t.group).map(option),
-                ...groups.flatMap(group => [
-                    divider(),
-                    ...RERUN_TYPES.filter(t => t.group === group).map(option)
-                ])
-            ]);
-
-            // Label, dropdown, diagram and description all on one line: the
-            // row's own icon (applyRerunButtonState) already carries the chosen
-            // type's glyph, so the picker doesn't repeat it.
-            return el('div', { class: 'rerun-type-picker' }, [
-                el('label', { class: 'rerun-type-label', htmlFor: selectId, textContent: 'Test type' }),
-                select,
-                el('span', { class: 'rerun-type-preview' }, type && buildVariantDiagram(type)),
-                el('span', { class: 'rerun-type-description', textContent: type ? type.description : '' })
-            ]);
-        }
-
-        // Returns the tag's new state, so the caller can restyle its button.
-        function toggleRerunTag(key, tagId) {
-            if (!key || !tagId) return false;
-            const tags = new Set(detailFor(key).tags || []);
-            if (tags.has(tagId)) tags.delete(tagId);
-            else tags.add(tagId);
-            updateDetail(key, { tags });
-            saveRerunSelection();
-            return tags.has(tagId);
-        }
-
-        // Reflects a toggle's on/off state in its class and ARIA attribute.
-        function setTagPressed(btn, on) {
-            btn.classList.toggle('is-selected', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-
-        function buildRerunTagButton(key, group, tag, on) {
-            const btn = el('button', {
+            const tile = t => el('button', {
                 type: 'button',
-                class: 'rerun-tag',
-                dataset: { tagId: tag.id, entryKey: key, tip: group.label + ': ' + tag.label }
+                role: 'radio',
+                class: 'rerun-type-tile'
+                    + (t.id === current ? ' is-selected' : '')
+                    + (recommendedIds?.has(t.id) ? ' is-recommended' : ''),
+                'aria-checked': String(t.id === current),
+                'data-tip': typeDescription(t, selectionKey)
+                    + (t.id === current && confirm ? ' In two stages: the most promising variation then confirmed in a high-powered A/B.' : ''),
+                dataset: { entryKey: key, typeId: t.id }
             }, [
-                // Placeholder glyph until real icons land; the label carries the
-                // meaning either way.
-                el('span', { class: 'rerun-tag-icon', 'aria-hidden': 'true' }),
-                el('span', { class: 'rerun-tag-label', textContent: tag.label })
+                tileDiagram(t, selectionKey, t.id === current && confirm, t.id === current && metaAnalyzeFor(key)),
+                el('span', { class: 'rerun-type-tile-name', textContent: t.label })
             ]);
-            setTagPressed(btn, on);
-            return btn;
+            const metaAllowed = META_ANALYZE_TYPES.has(current);
+            const confirm = confirmatoryFor(key);
+            const confirmOk = confirmAllowed(current, selectionKey);
+            const checkbox = (cls, checked, enabled) => el('input', {
+                type: 'checkbox',
+                class: cls,
+                checked,
+                disabled: !enabled,
+                dataset: { entryKey: key }
+            });
+            const metaBox = checkbox('rerun-meta-check', metaAnalyzeFor(key), metaAllowed);
+            const confirmBox = checkbox('rerun-confirm-check', confirm, confirmOk);
+            // A saved entry shows just its design, with Change to open the
+            // grid again; a draft (still deciding) shows every design.
+            const collapsed = !String(key).startsWith('draft:') && !expandedTypePickers.has(key);
+            // The label in the panel's column; the tiles, the chosen design's
+            // description, then the boxes that apply to it (the others are
+            // left out, not greyed: their ticked state is kept meanwhile).
+            const description = el('div', { class: 'rerun-type-description', textContent: type
+                ? typeDescription(type, selectionKey) + (confirm ? ' In two stages: the most promising variation then confirmed in a high-powered A/B.' : '')
+                : '' });
+            return el('div', { class: 'rerun-type-picker' + (collapsed ? ' is-collapsed' : '') }, [
+                el('div', { class: 'rerun-panel-label', textContent: 'Test type' }),
+                el('div', { class: 'rerun-type-tiles', role: 'radiogroup', 'aria-label': 'Test type' }, [
+                    ...RERUN_TYPES.filter(t => !t.group && (!collapsed || t.id === current)).map(tile),
+                    // Collapsed: Change beside the tile; the description is the
+                    // tile's tooltip (it matters while choosing, with the grid).
+                    collapsed ? el('div', { class: 'rerun-type-side' }, [
+                        el('button', {
+                            type: 'button',
+                            class: 'rerun-type-change',
+                            textContent: 'Change',
+                            dataset: { entryKey: key, tip: 'Choose another design' }
+                        })
+                    ]) : null
+                ].filter(Boolean)),
+                collapsed ? null : description,
+                confirmOk ? el('label', {
+                    class: 'rerun-meta-toggle',
+                    'data-tip': CONFIRM_TIP
+                }, [
+                    confirmBox,
+                    el('span', { textContent: 'Two-stage: confirm the winner in an A/B' }),
+                    // The changeandmeasure lesson comparing two-stage screening
+                    // with A/B/C designs, at equal power.
+                    el('a', {
+                        class: 'rerun-meta-more',
+                        href: TWO_STAGE_LESSON_URL,
+                        target: '_blank',
+                        rel: 'noopener',
+                        textContent: 'More about two-stage experiments ↗'
+                    })
+                ]) : null,
+                metaAllowed ? el('label', {
+                    class: 'rerun-meta-toggle',
+                    'data-tip': metaTip(confirm, current)
+                }, [metaBox, el('span', { textContent: 'Meta-analyze with the original' })]) : null
+            ].filter(Boolean));
         }
 
-        // A row of real cells, one per header, so each tag group lands under the
-        // column it acts on whatever order the columns are in. Each tag is an
-        // independent toggle, so a rerun can be tagged on more than one axis.
+        function metaTip(confirm = false, typeId = null) {
+            const flip = typeId === 'remove' || typeId === 'invert';
+            const base = META_SAME_IDEA_TYPES.has(typeId)
+                ? `Pool with the original to ask whether the idea works across versions (random effects, since the effects are meant to differ${flip ? '; this one enters with its sign flipped, as it undoes the change' : ''}). The plan below stays a plain rerun: the original's visitors don't count toward it.`
+                : 'Pool the rerun with the original run for more power, as one analysis.';
+            return base + (confirm ? ' Pool the confirmatory A/B with the original only, not with the exploratory stage that picked the winner (that biases it upward).' : '');
+        }
+
+        const TWO_STAGE_LESSON_URL = 'https://changeandmeasure.com/lessons/ab-or-abc-experiments.html';
+
+        const CONFIRM_TIP = 'Stage 1 runs the variations at lower power and picks the most promising. Stage 2 confirms it in a high-powered A/B. Size stage 2 on a smaller lift than stage 1 showed: the best of several is inflated (winner’s curse).';
+
+        // Rebuilds an entry's type picker in place after a choice (its tiles,
+        // description and boxes all depend on each other), keeping focus on
+        // the control that was used.
+        function rebuildTypePicker(entryKey, focusSelector) {
+            const old = document.querySelector(`#tableBody .rerun-type-picker [data-entry-key="${CSS.escape(entryKey)}"]`)?.closest('.rerun-type-picker');
+            if (!old) return;
+            const fresh = buildRerunTypePicker(entryKey);
+            fresh.hidden = decisionFor(entryKey) !== 'rerun';
+            old.replaceWith(fresh);
+            if (focusSelector) fresh.querySelector(focusSelector)?.focus();
+        }
+
+        // After the design or a box changes: the plan, and the row's icon.
+        function afterTypeChoice(entryKey) {
+            saveRerunSelection();
+            refreshEntryPowerPlan(entryKey);
+            const row = rowForEntryKey(entryKey);
+            if (row) {
+                const state = rowRerunState(row);
+                applyRerunButtonState(row, state);
+                applyRerunButtonTip(row, state);
+                // The "Reruns:" strip under the name shows each entry's type.
+                renderRerunReferenceStrip(row, state);
+            }
+        }
+
+        // "Same as original" names the shape it repeats.
+        function typeDescription(type, selectionKey) {
+            if (!type.mirrorsOriginal) return type.description;
+            const shape = typeVariants(type, selectionKey).map(v => v.text).join('/');
+            return `Rerun the experiment as it was (${shape}).`;
+        }
+
         // A row of screenshots for the experiment's own arms (where a data
         // source provides them): small thumbnails on the left (one column per
-        // arm, so every shot stays visible at a glance), a large always-on
-        // preview per arm on the right using the rest of the row's width --
-        // one big image per arm, defaulting to its first shot, swapped by
-        // clicking any of that arm's thumbnails. Returns null when the
+        // arm, so every shot stays visible at a glance) and two large previews
+        // on the right, each half the row, however many arms the test had (four
+        // quarter-width previews were too small to read): control and the
+        // first variant to start. Any two can be compared: an arm not on show
+        // (its thumbnail or its name) replaces the one picked longest ago, so
+        // the first pick keeps the control. Clicking a preview opens
+        // it full screen (openScreenshotViewer). Returns null when the
         // experiment has none, so the caller can skip inserting a row at all.
         function buildRerunScreenshotRow(selectionKey, isSubRow) {
             const item = experimentForSelectionKey(selectionKey);
-            const screenshots = item?.screenshots;
-            if (!screenshots || !screenshots.length) return null;
+            const screenshots = (item?.screenshots || []).filter(s => s?.file);
+            if (!screenshots.length) return null;
 
             const byArm = new Map();
             screenshots.forEach(s => {
@@ -2157,33 +2367,37 @@
             });
 
             const arms = Array.from(byArm.entries());
-            const previewImgs = new Map(); // armKey -> the arm's large <img>
-
-            function labelFor(s, armLabel) {
-                return [armLabel, s.viewport, s.pageState].filter(Boolean).join(' — ');
-            }
+            const armName = (armKey, armLabel) => armLabel || (armKey ? `Arm ${armKey}` : 'Screenshot');
+            const labelFor = (s, armLabel) =>
+                [armName(s.arm || '', armLabel), s.viewport, s.pageState].filter(Boolean).join(' — ');
 
             // A shot's "slot" is the part that's comparable across arms --
             // same viewport, same page state -- everything except which arm
-            // took it. Clicking a thumbnail whose slot every other arm also
-            // has switches all of them together (see the click handler
-            // below), since the common case is comparing the same state
-            // across arms, not mixing states.
-            function slotFor(s) {
-                return `${s.viewport}::${s.pageState || ''}`;
-            }
+            // took it. Switching one preview to a slot switches the other
+            // too where its arm has that slot, since the common case is
+            // comparing the same state across arms, not mixing states.
+            const slotFor = s => `${s.viewport}::${s.pageState || ''}`;
 
-            // Always labelled, even when the data names no arm, so the thumbnail
-            // strip lines up with the preview captions beside it.
+            // Every shot in arm order, for the full-screen viewer's ← / →.
+            const allShots = arms.flatMap(([armKey, { armLabel, shots }]) =>
+                shots.map(s => ({ file: s.file, label: labelFor(s, armLabel), armKey, slot: slotFor(s) })));
+
+            // Pane 0 starts on the control (an arm called "control", else the
+            // first), pane 1 on the first variant.
+            const controlKey = (arms.find(([key, { armLabel }]) => /control|baseline/i.test(`${key} ${armLabel || ''}`)) || arms[0])[0];
+            const variantKeys = arms.map(([key]) => key).filter(key => key !== controlKey);
+            // The pane an arm goes to: its own if on show, else the one picked
+            // longest ago (the control counts as the latest to start).
+            let clock = 0;
+            const paneFor = armKey => panes.find(pane => pane.armKey === armKey)
+                || panes.reduce((a, b) => (b.pickedAt < a.pickedAt ? b : a));
+
             const thumbColumns = arms.map(([armKey, { armLabel, shots }]) =>
-                el('div', { class: 'rerun-screenshot-group' }, [
-                    el('div', {
-                        class: 'rerun-screenshot-arm-label',
-                        textContent: armLabel || (armKey ? `Arm ${armKey}` : 'Screenshot')
-                    }),
+                el('div', { class: 'rerun-screenshot-group', dataset: { arm: armKey } }, [
+                    el('div', { class: 'rerun-screenshot-arm-label', textContent: armName(armKey, armLabel), dataset: { arm: armKey } }),
                     el('div', { class: 'rerun-screenshot-thumbs' },
-                        shots.map((s, i) => el('img', {
-                            class: 'rerun-screenshot-thumb' + (i === 0 ? ' is-previewed' : ''),
+                        shots.map(s => el('img', {
+                            class: 'rerun-screenshot-thumb',
                             // Path is repo-root-relative (e.g. "_data/<project>/screenshots/..."),
                             // same as the JSON stores it -- only resolves when
                             // served locally (Live Server, `python -m http.server`),
@@ -2192,73 +2406,103 @@
                             loading: 'lazy',
                             alt: labelFor(s, armLabel),
                             'data-tip': labelFor(s, armLabel),
-                            dataset: { arm: armKey, slot: slotFor(s) }
+                            dataset: { arm: armKey, file: s.file }
                         })))
-                ].filter(Boolean)));
+                ]));
 
-            const previewColumns = arms.map(([armKey, { armLabel, shots }]) => {
-                const first = shots[0];
+            const panes = [controlKey, variantKeys[0]].filter(key => key !== undefined).map(armKey => {
+                const shot = allShots.find(s => s.armKey === armKey);
                 const img = el('img', {
                     class: 'rerun-screenshot-preview-img',
-                    src: first.file,
-                    alt: labelFor(first, armLabel)
+                    src: shot.file,
+                    alt: shot.label,
+                    'data-tip': 'Click to enlarge (← / → steps through every shot)'
                 });
-                previewImgs.set(armKey, img);
-                return el('div', { class: 'rerun-screenshot-preview-col' }, [
-                    el('div', { class: 'rerun-screenshot-preview-caption', textContent: labelFor(first, armLabel) }),
+                const caption = el('div', { class: 'rerun-screenshot-preview-caption', textContent: shot.label });
+                const col = el('div', { class: 'rerun-screenshot-preview-col' }, [
+                    caption,
                     el('div', { class: 'rerun-screenshot-preview-frame' }, img)
                 ]);
+                return { armKey, file: shot.file, img, caption, col, pickedAt: armKey === controlKey ? 1 : 0 };
             });
+            clock = 2;
 
             const row = el('tr', { class: 'rerun-screenshot-row' + (isSubRow ? ' sub-row-screenshots' : '') },
                 el('td', { colSpan: tableColumnCount() },
                     el('div', { class: 'rerun-screenshot-layout' }, [
                         el('div', { class: 'rerun-screenshot-strip' }, thumbColumns),
-                        el('div', { class: 'rerun-screenshot-preview-row' }, previewColumns)
+                        el('div', { class: 'rerun-screenshot-preview-row' }, panes.map(pane => pane.col))
                     ])));
 
-            // Swaps one arm's large preview to a specific thumbnail's shot,
-            // and marks that thumbnail as the one currently previewed within
-            // its own arm's thumbnail list.
-            function showThumbInPreview(thumb) {
-                const armKey = thumb.dataset.arm;
-                const previewImg = previewImgs.get(armKey);
-                if (!previewImg || previewImg.src === thumb.src) return;
-                previewImg.src = thumb.src;
-                previewImg.alt = thumb.alt;
-                previewImg.closest('.rerun-screenshot-preview-col')
-                    .querySelector('.rerun-screenshot-preview-caption').textContent = thumb.alt;
-                row.querySelectorAll(`.rerun-screenshot-thumb[data-arm="${CSS.escape(armKey)}"]`)
-                    .forEach(t => t.classList.toggle('is-previewed', t === thumb));
+            // Outlines the thumbnails on show, and (past two arms) fades the
+            // variants not in the right-hand preview.
+            function markShown() {
+                row.querySelectorAll('.rerun-screenshot-thumb').forEach(thumb => {
+                    thumb.classList.toggle('is-previewed',
+                        panes.some(pane => pane.armKey === thumb.dataset.arm && pane.file === thumb.dataset.file));
+                });
+                if (arms.length > panes.length) {
+                    row.querySelectorAll('.rerun-screenshot-group').forEach(group => {
+                        const shown = panes.some(pane => pane.armKey === group.dataset.arm);
+                        group.classList.toggle('is-shown', shown);
+                        group.classList.toggle('is-hidden-arm', !shown);
+                    });
+                }
             }
 
-            // Clicking a thumbnail swaps its own arm's preview, and -- when
-            // every other arm has a shot in the same slot (same viewport +
-            // page state) -- swaps those too, so comparing the same state
-            // across arms is one click instead of one per arm. Delegated on
-            // the row itself since thumbnails are rebuilt from scratch every
-            // sync (see syncRerunNoteRows).
+            function showShot(pane, shot) {
+                pane.armKey = shot.armKey;
+                pane.file = shot.file;
+                pane.img.src = shot.file;
+                pane.img.alt = shot.label;
+                pane.caption.textContent = shot.label;
+            }
+
+            // A preview opens full screen. A thumbnail fills its pane (a
+            // variant's brings that variant in), and the other pane follows
+            // to the same slot where its arm has one.
             row.addEventListener('click', e => {
+                const preview = e.target.closest('.rerun-screenshot-preview-img');
+                if (preview) {
+                    const pane = panes.find(p => p.img === preview);
+                    openScreenshotViewer(allShots,
+                        Math.max(0, allShots.findIndex(s => s.file === pane.file && s.armKey === pane.armKey)));
+                    return;
+                }
                 const thumb = e.target.closest('.rerun-screenshot-thumb');
-                if (!thumb) return;
-                showThumbInPreview(thumb);
-
-                const slot = thumb.dataset.slot;
-                const clickedArm = thumb.dataset.arm;
-                row.querySelectorAll('.rerun-screenshot-thumb').forEach(other => {
-                    if (other.dataset.arm === clickedArm) return;
-                    if (other.dataset.slot !== slot) return;
-                    if (!other.classList.contains('is-previewed')) showThumbInPreview(other);
+                const armLabel = !thumb && arms.length > panes.length && e.target.closest('.rerun-screenshot-arm-label');
+                if (!thumb && !armLabel) return;
+                let shot, pane;
+                if (thumb) {
+                    shot = allShots.find(s => s.file === thumb.dataset.file && s.armKey === thumb.dataset.arm);
+                    pane = shot && paneFor(shot.armKey);
+                } else {
+                    // An arm's name: that arm, on the same page state as the
+                    // other preview where it has one.
+                    const armKey = armLabel.dataset.arm;
+                    pane = paneFor(armKey);
+                    const other = panes.find(p => p !== pane);
+                    const otherSlot = other && allShots.find(s => s.armKey === other.armKey && s.file === other.file)?.slot;
+                    shot = allShots.find(s => s.armKey === armKey && s.slot === otherSlot) || allShots.find(s => s.armKey === armKey);
+                }
+                if (!pane || !shot) return;
+                showShot(pane, shot);
+                pane.pickedAt = ++clock;
+                panes.forEach(other => {
+                    if (other === pane) return;
+                    const match = allShots.find(s => s.armKey === other.armKey && s.slot === shot.slot);
+                    if (match) showShot(other, match);
                 });
+                markShown();
             });
+            markShown();
 
-            // Scrolling one arm's preview scrolls every other arm's preview
-            // to the same fraction of its own height -- a ratio, not a raw
-            // pixel offset, since two arms' full-page captures are rarely
-            // the exact same height. Guarded against feedback loops: setting
-            // .scrollTop on the other frames fires their own scroll event,
-            // which would otherwise re-trigger this handler on each of them.
-            if (previewColumns.length > 1) {
+            // Scrolling one preview scrolls the other to the same fraction
+            // of its own height -- a ratio, not a raw pixel offset, since two
+            // arms' full-page captures are rarely the exact same height.
+            // Guarded against feedback loops: setting .scrollTop on the other
+            // frame fires its own scroll event.
+            if (panes.length > 1) {
                 const frames = Array.from(row.querySelectorAll('.rerun-screenshot-preview-frame'));
                 let syncing = false;
                 frames.forEach(frame => {
@@ -2269,8 +2513,7 @@
                         const fraction = range > 0 ? frame.scrollTop / range : 0;
                         frames.forEach(other => {
                             if (other === frame) return;
-                            const otherRange = other.scrollHeight - other.clientHeight;
-                            other.scrollTop = fraction * otherRange;
+                            other.scrollTop = fraction * (other.scrollHeight - other.clientHeight);
                         });
                         syncing = false;
                     });
@@ -2280,19 +2523,56 @@
             return row;
         }
 
-        function buildRerunTagRow(key, isSubRow) {
-            const selected = detailFor(key).tags || new Set();
-            const byColumn = new Map(RERUN_TAG_GROUPS.map(g => [g.column, g]));
+        // A full-screen view of one screenshot, at its own resolution (fitted
+        // to the window's width, scrolling for long captures): ← / → step
+        // through every shot of the test, Esc or a click outside closes.
+        function openScreenshotViewer(shots, startIndex) {
+            document.querySelector('.screenshot-viewer')?.remove();
+            let index = startIndex;
+            const img = el('img', { class: 'screenshot-viewer-img' });
+            const caption = el('span', { class: 'screenshot-viewer-caption' });
+            const count = el('span', { class: 'screenshot-viewer-count' });
+            const prev = el('button', { type: 'button', class: 'screenshot-viewer-nav screenshot-viewer-prev', 'aria-label': 'Previous screenshot', textContent: '‹' });
+            const next = el('button', { type: 'button', class: 'screenshot-viewer-nav screenshot-viewer-next', 'aria-label': 'Next screenshot', textContent: '›' });
+            const close = el('button', { type: 'button', class: 'screenshot-viewer-close', 'aria-label': 'Close', textContent: '×' });
+            const scroller = el('div', { class: 'screenshot-viewer-scroll' }, img);
+            const viewer = el('div', { class: 'screenshot-viewer', role: 'dialog', 'aria-modal': 'true' }, [
+                el('div', { class: 'screenshot-viewer-bar' }, [caption, count, close]),
+                scroller, prev, next
+            ]);
 
-            const cells = Array.from(tableBody.closest('table').querySelectorAll('thead th'), th => {
-                const group = byColumn.get(Array.from(th.classList).find(cls => byColumn.has(cls)));
-                if (!group) return el('td');
-                // Carries its column's class too, so it can align with the data above.
-                return el('td', { class: 'rerun-tag-cell ' + group.column },
-                    group.tags.map(tag => buildRerunTagButton(key, group, tag, selected.has(tag.id))));
-            });
-
-            return el('tr', { class: 'rerun-tag-row' + (isSubRow ? ' sub-row-tags' : '') }, cells);
+            function show(i) {
+                index = (i + shots.length) % shots.length;
+                img.src = shots[index].file;
+                img.alt = shots[index].label;
+                caption.textContent = shots[index].label;
+                count.textContent = shots.length > 1 ? `${index + 1} of ${shots.length}` : '';
+                scroller.scrollTop = 0;
+            }
+            function shut() {
+                viewer.remove();
+                document.removeEventListener('keydown', onKey, true);
+                document.body.classList.remove('screenshot-viewer-open');
+            }
+            function onKey(e) {
+                if (e.key === 'Escape') shut();
+                else if (e.key === 'ArrowLeft') show(index - 1);
+                else if (e.key === 'ArrowRight') show(index + 1);
+                else return;
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            [prev, next].forEach(btn => { btn.hidden = shots.length < 2; });
+            prev.addEventListener('click', () => show(index - 1));
+            next.addEventListener('click', () => show(index + 1));
+            close.addEventListener('click', shut);
+            // A click on the dark backdrop (not the image or a control) closes.
+            viewer.addEventListener('click', e => { if (e.target === viewer || e.target === scroller) shut(); });
+            document.addEventListener('keydown', onKey, true);
+            document.body.classList.add('screenshot-viewer-open');
+            document.body.appendChild(viewer);
+            show(index);
+            close.focus();
         }
 
         // Persist the rerun list (each instance with its details) across
@@ -2383,10 +2663,10 @@
 
         // Short tab labels for the origin badge's tooltip -- the tab bar's own
         // label text, not TAB_CONFIG's full page title ("Your 'Almost'
-        // Significant Tests" reads oddly as "From: ..."; "Almost Significant"
+        // Stat-Sig Tests" reads oddly as "From: ..."; "Almost Stat-Sig"
         // matches what the tab itself says).
         const TAB_SHORT_LABEL = {
-            'almost-significant': 'Almost Significant',
+            'almost-significant': 'Almost Stat-Sig',
             lemon: 'Squeeze The Lemon',
             'big-losers': 'Promising Losers',
             'false-pos': 'Too Good To Be True',
@@ -2466,8 +2746,8 @@
             // representative entry is the only thing to show. Once a draft is
             // open, though, its own type takes over -- toggleRerunDraft already
             // pre-fills a fresh draft from the existing entry's type, so the
-            // two start in agreement and the icon stays live as the dropdown
-            // is edited, instead of being pinned to the old entry regardless
+            // two start in agreement and the icon stays live as the design
+            // is changed, instead of being pinned to the old entry regardless
             // of what the open panel says.
             const highlighted = !!state.instanceId || state.drafting || !!state.openEntryId;
             const draftKey = draftEntryKey(row.dataset.selectionKey);
@@ -2483,9 +2763,9 @@
             // here. The span stays aria-hidden; the button's own tip/aria-label
             // (applyRerunButtonTip) already names the row's state for assistive
             // tech.
-            typeEl.innerHTML = showType ? (RERUN_TYPE_ICON_SVG[chosenType.id] || '') : '';
+            typeEl.innerHTML = showType ? rerunTypeIconSvg(entryKey) : '';
 
-            // Which scenario the rerun was planned from (Almost Significant,
+            // Which scenario the rerun was planned from (Almost Stat-Sig,
             // Squeeze The Lemon, ...), as a small badge under the main button --
             // shown whenever that's recorded (drafting or committed), not only
             // once listed on the Rerun tab, since the main button now always
@@ -2523,7 +2803,10 @@
         function applySelectionState(row) {
             const state = rowRerunState(row);
             applyRerunButtonState(row, state);
-            row.classList.toggle('checkbox-selected', !!state.instanceId || state.drafting || !!state.openEntryId);
+            // Blue while its panel is open: a Rerun tab entry collapsed with
+            // its tile reads like any closed row.
+            const entryOpen = !!state.instanceId && !collapsedEntryPanels.has(state.instanceId);
+            row.classList.toggle('checkbox-selected', entryOpen || state.drafting || !!state.openEntryId);
             // Decided "Don't rerun": muted, and skipped by the highlight jumper.
             row.classList.toggle('row-declined', state.declined && !state.drafting);
             // On the Don't Rerun tab, the reason shows under the name.
@@ -2566,9 +2849,8 @@
             }
             const instances = rerunInstances.filter(inst => inst.key === row.dataset.selectionKey);
             const tiles = instances.map(inst => {
-                const type = RERUN_TYPE_BY_ID.get(rerunTypeFor(inst.id));
-                const svg = type ? (RERUN_TYPE_ICON_SVG[type.id] || '') : '';
-                const label = type ? type.label : '';
+                const svg = rerunTypeIconSvg(inst.id);
+                const label = rerunTypeLabel(inst.id);
                 return `<button type="button" class="rerun-reference-tile" data-instance-id="${escapeAttr(inst.id)}" data-tip="${escapeAttr(`View ${label} rerun`)}" aria-label="View ${escapeAttr(label)} rerun">${svg}</button>`;
             }).join('');
             strip.innerHTML = `<span class="rerun-reference-label">Reruns:</span>${tiles}`;
@@ -2617,7 +2899,7 @@
             if (!btn) return;
             let text;
             // The test type a glyph stands for, e.g. "Same as original".
-            const typeLabel = entryKey => RERUN_TYPE_BY_ID.get(rerunTypeFor(entryKey))?.label || '';
+            const typeLabel = entryKey => rerunTypeLabel(entryKey);
             if (state.instanceId) {
                 // The button shows the entry's type glyph, so the tip names it.
                 text = typeLabel(state.instanceId) || 'On rerun list';
@@ -2795,7 +3077,7 @@
         }
 
         // Sits under the rerun button on the Rerun tab: which scenario tab the
-        // entry was planned from (Almost Significant, Squeeze The Lemon, ...),
+        // entry was planned from (Almost Stat-Sig, Squeeze The Lemon, ...),
         // now that the button above it shows the test type instead.
         function renderOriginBadge() {
             return `<img class="rerun-row-origin" alt="" style="display: none;">`;
@@ -3911,18 +4193,33 @@
 
         // Switch to the Rerun tab and bring the row's first entry into view,
         // turning to its page if the list is paginated. The tab switch
+        // Puts a row at the top of the window, and keeps it there while the
+        // panels above it settle (their screenshots load and grow after the
+        // jump, which would push it down): until 1.5s pass or the reader
+        // scrolls on their own.
+        function keepRowAtTop(row) {
+            const align = () => window.scrollTo({ top: row.getBoundingClientRect().top + window.scrollY - 16 });
+            align();
+            const observer = new ResizeObserver(align);
+            observer.observe(tableBody);
+            const stop = () => {
+                observer.disconnect();
+                ['wheel', 'touchstart', 'keydown'].forEach(type => window.removeEventListener(type, stop));
+            };
+            ['wheel', 'touchstart', 'keydown'].forEach(type => window.addEventListener(type, stop, { once: true, passive: true }));
+            setTimeout(stop, 1500);
+        }
+
         // re-renders, so the entry is looked up afresh rather than reusing `row`.
         // Jumps to a specific entry on the Rerun tab. Defaults to the first
         // entry for a given experiment (the original behaviour, used by the
         // tagged-name link); the "Reruns:" strip's own tiles pass their exact
         // instanceId instead, so each one jumps to itself rather than
-        // whichever entry happens to be first for that experiment. `preselect`
-        // also checks the target's compound-select checkbox on arrival -- only
-        // the reference-strip tiles ask for this, since jumping there from "I
-        // want to compound this with something else" is the whole point of
-        // that click; the plain tagged-name link leaves selection alone.
-        function showRowOnRerunTab(row, instanceId = null, { preselect = false } = {}) {
+        // whichever entry happens to be first for that experiment.
+        function showRowOnRerunTab(row, instanceId = null, { atTop = false } = {}) {
             const key = row.dataset.selectionKey;
+            // Arriving at an entry shows its panel, even if it was collapsed.
+            if (instanceId) collapsedEntryPanels.delete(instanceId);
             document.querySelector('.tab[data-tab="rerun"]')?.click();
             const index = view.filtered.findIndex(viewRow => instanceId
                 ? viewRow.instanceId === instanceId
@@ -3937,11 +4234,14 @@
                 ? tableBody.querySelector(`tr[data-instance-id="${CSS.escape(instanceId)}"]`)
                 : Array.from(tableBody.querySelectorAll('tr[data-instance-id]')).find(tr => tr.dataset.selectionKey === key);
             if (!target) return;
-            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            target.classList.add('row-flash');
-            setTimeout(() => target.classList.remove('row-flash'), 1200);
-            if (preselect && target.dataset.instanceId && !compoundSelectedKeys.has(target.dataset.instanceId)) {
-                toggleCompoundSelection(target);
+            // atTop (from the Export): the entry's row at the top of the
+            // window, so its panel opening below reads as what's being edited.
+            // At the top with its panel open, the row needs no flash to be found.
+            if (atTop) keepRowAtTop(target);
+            else {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                target.classList.add('row-flash');
+                setTimeout(() => target.classList.remove('row-flash'), 1200);
             }
         }
 
@@ -4835,16 +5135,23 @@
         }
 
         // The row's rerun button opens a draft panel under it (or closes the
-        // open one). Opening commits nothing: the panel's Rerun button is what
-        // puts an entry on the list, and a row can be added any number of times.
-        // On the Rerun tab an entry's button just takes you to its notes.
+        // open one). Opening commits nothing: the panel's Save decision button
+        // is what puts an entry on the list, and a row can be added any number of times.
+        // On the Rerun tab an entry's button collapses its panel, or opens it
+        // again with the notes focused.
         // `newDraft`: open a fresh draft even when the test is already planned
         // ("+ Add another"), instead of opening its latest entry.
         function toggleRerunDraft(row, { newDraft = false } = {}) {
             if (!row) return;
             closeRowActionMenu();
             if (row.dataset.instanceId) {
-                focusNotesFieldFor(row);
+                const id = row.dataset.instanceId;
+                commitOpenNotesField();
+                const reopen = collapsedEntryPanels.delete(id);
+                if (!reopen) collapsedEntryPanels.add(id);
+                applySelectionState(row);
+                syncRerunNoteRows();
+                if (reopen) focusNotesFieldFor(tableBody.querySelector(`tr[data-instance-id="${CSS.escape(id)}"]`));
                 return;
             }
 
@@ -4892,17 +5199,22 @@
                 // closed-and-reopened keeps whatever was already chosen for it.
                 // An experiment with an existing entry pre-fills from THAT
                 // entry's type instead of the tab's generic default, so the
-                // new draft's dropdown, its icon, and the row's own collapsed
+                // new draft's design, its icon, and the row's own collapsed
                 // icon all agree from the moment it opens -- no mismatch to
-                // reconcile, and editing the dropdown from here reads as
+                // reconcile, and changing the design from here reads as
                 // changing a copy, not resetting to some unrelated default.
                 const existingInstance = firstRerunInstanceFor(key);
                 if (!detailFor(draftKey).type) {
                     if (existingInstance) {
                         patch.type = rerunTypeFor(existingInstance.id);
+                        if (detailFor(existingInstance.id).metaAnalyze) patch.metaAnalyze = true;
+                        if (detailFor(existingInstance.id).confirmatory) patch.confirmatory = true;
                     } else {
                         const recommended = TAB_RECOMMENDED_RERUN_TYPES[activeTab];
-                        if (recommended) patch.type = recommended.default;
+                        if (recommended) {
+                            patch.type = recommended.default;
+                            if (recommended.metaAnalyze) patch.metaAnalyze = true;
+                        }
                     }
                 }
                 updateDetail(draftKey, patch);
@@ -4912,11 +5224,9 @@
                 `tr[data-selection-key="${CSS.escape(key)}"]:not([data-instance-id])`));
         }
 
-        // The draft panel's Rerun button: the draft becomes a new entry on the
-        // list, carrying its notes, tags and type, and the panel closes so the
-        // row is ready to be drafted again.
-        // "Don't rerun": records the decision (the panel's notes as its reason).
-        // The panel stays open with the choice shown as made, like Rerun. The test stays highlighted where it matches --
+        // "Don't rerun", saved: records the decision (the panel's notes as its
+        // reason). The panel stays open with the choice shown as made, like
+        // Rerun. The test stays highlighted where it matches --
         // it still fits the rule -- but muted, skipped by the highlight
         // jumper, and counted in the subtitle as decided.
         function declineRerunFromDraft(key) {
@@ -5301,13 +5611,16 @@
                     code: viewRow.experiment.id ? String(viewRow.experiment.id) : '',
                     url: /^https?:\/\//i.test(url || '') ? url : '',
                     type: RERUN_TYPE_BY_ID.get(rerunTypeFor(viewRow.instanceId)),
+                    statement: rerunTypeStatement(viewRow.instanceId),
+                    icon: rerunTypeIconSvg(viewRow.instanceId),
                     origin,
                     originLabel: TAB_SHORT_LABEL[origin] || '',
                     result: rerunExportResult(viewRow.item),
                     compoundWith: group
                         ? rows.filter(other => other !== viewRow && groupOf(other) === group).map(rerunExportName)
                         : [],
-                    notes: String(notes || '').trim()
+                    notes: String(notes || '').trim(),
+                    powerPlan: powerPlanText(viewRow.instanceId, viewRow.selectionKey)
                 };
             });
         }
@@ -5319,7 +5632,7 @@
             return { title: 'Rerun plan', detail: `${date} · ${entries.length} rerun${entries.length === 1 ? '' : 's'} · p-values ${method}` };
         }
 
-        // "Almost Significant: +7% sales, p = 0.078, n = 52,000", "Compound with
+        // "Almost Stat-Sig: +7% sales, p = 0.078, n = 52,000", "Compound with
         // X": what follows the type.
         function rerunExportContext(entry) {
             return [
@@ -5425,6 +5738,42 @@
             document.querySelectorAll('.rerun-export-field').forEach(closeExportField);
         }
 
+        // An entry's power plan in the Export, in the panel's own format: the
+        // settings in words, then the outcome line (dark pill, hint, planner),
+        // with Edit swapping in the panel's editable sentence (buildPowerPlan)
+        // and Done swapping back. Edits save to the entry, as on the Rerun tab.
+        const exportPlanEditing = new Set();
+
+        function buildExportPowerPlan(entryKey, selectionKey) {
+            if (exportPlanEditing.has(entryKey)) {
+                const planEl = buildPowerPlan(entryKey, selectionKey);
+                planEl.classList.add('rerun-export-plan');
+                planEl.querySelector('.rerun-plan-actions').appendChild(
+                    el('button', { type: 'button', class: 'rerun-export-plan-done', textContent: 'Done', dataset: { entryKey, selectionKey } }));
+                return planEl;
+            }
+            const planEl = el('div', { class: 'rerun-plan rerun-export-plan', dataset: { entryKey, selectionKey } }, [
+                // The label as a pill, like a note's "DECISION:", then the
+                // settings in words on the same line.
+                el('p', { class: 'rerun-export-labelled rerun-plan-settings-line' }, [
+                    el('span', { class: 'rerun-export-pill rerun-plan-label' }),
+                    el('span', { class: 'rerun-plan-settings' })
+                ]),
+                el('div', { class: 'rerun-plan-outcome' }, [
+                    el('strong', { class: 'rerun-plan-result' }),
+                    el('span', { class: 'rerun-plan-hint' }),
+                    el('span', { class: 'rerun-plan-actions' }, [
+                        el('button', { type: 'button', class: 'rerun-plan-schedule-toggle' }),
+                        el('a', { class: 'rerun-plan-link', target: '_blank', rel: 'noopener', textContent: 'Open in planner ↗' }),
+                        el('button', { type: 'button', class: 'rerun-export-plan-edit', textContent: 'Edit', dataset: { entryKey, selectionKey } })
+                    ])
+                ]),
+                el('div', { class: 'rerun-plan-schedule' })
+            ]);
+            refreshPowerPlan(planEl);
+            return planEl;
+        }
+
         function renderRerunExport() {
             const host = document.getElementById('rerunExportView');
             // A redraw while typing (results arriving, say) keeps the box open.
@@ -5440,10 +5789,10 @@
                 const tile = el('button', {
                     type: 'button',
                     class: 'rerun-export-tile',
-                    'aria-label': `${entry.type?.statement || 'Rerun'}: edit on the Rerun tab`,
+                    'aria-label': `${entry.statement || 'Rerun'}: edit on the Rerun tab`,
                     dataset: { instanceId: entry.instanceId, selectionKey: entry.selectionKey, tip: 'Edit on the Rerun tab' }
                 });
-                tile.innerHTML = RERUN_TYPE_ICON_SVG[entry.type?.id] || '';
+                tile.innerHTML = entry.icon;
 
                 const originSrc = TAB_ORIGIN_ICON[entry.origin];
                 return el('article', { class: 'rerun-export-item' }, [
@@ -5457,7 +5806,7 @@
                             entry.code ? el('span', { class: 'experiment-id', textContent: entry.code }) : null
                         ]),
                         el('div', { class: 'rerun-export-meta' }, [
-                            el('span', { class: 'rerun-export-type', textContent: entry.type?.statement || '' }),
+                            el('span', { class: 'rerun-export-type', textContent: entry.statement || '' }),
                             // The scenario's icon wraps together with its name.
                             ...rerunExportContext(entry).map((text, i) =>
                                 el('span', { class: 'rerun-export-context' }, [
@@ -5466,7 +5815,8 @@
                                     el('span', { textContent: text })
                                 ]))
                         ]),
-                        buildExportNotes(entry.instanceId)
+                        buildExportNotes(entry.instanceId),
+                        buildExportPowerPlan(entry.instanceId, entry.selectionKey)
                     ])
                 ]);
             });
@@ -5493,6 +5843,15 @@
 
         const rerunExportView = document.getElementById('rerunExportView');
         rerunExportView.addEventListener('click', e => {
+            if (onPowerPlanAction(e)) return;
+            const planToggle = e.target.closest('.rerun-export-plan-edit, .rerun-export-plan-done');
+            if (planToggle) {
+                const { entryKey, selectionKey } = planToggle.dataset;
+                if (planToggle.matches('.rerun-export-plan-edit')) exportPlanEditing.add(entryKey);
+                else exportPlanEditing.delete(entryKey);
+                planToggle.closest('.rerun-export-plan').replaceWith(buildExportPowerPlan(entryKey, selectionKey));
+                return;
+            }
             const notes = e.target.closest('.rerun-export-notes, .rerun-export-add-notes');
             // Links open, and selecting text to copy doesn't start an edit.
             if (notes && !e.target.closest('a') && !String(window.getSelection() || '')) {
@@ -5502,7 +5861,7 @@
             const target = e.target.closest('.rerun-export-tile');
             if (!target) return;
             const { selectionKey, instanceId } = target.dataset;
-            showRowOnRerunTab({ dataset: { selectionKey } }, instanceId);
+            showRowOnRerunTab({ dataset: { selectionKey } }, instanceId, { atTop: true });
             focusNotesFieldFor(tableBody.querySelector(`tr[data-instance-id="${CSS.escape(instanceId)}"]`), { preventScroll: true });
         });
 
@@ -5514,6 +5873,8 @@
         rerunExportView.addEventListener('input', e => {
             if (e.target.matches('.rerun-export-field')) autoGrowNotesField(e.target);
         });
+        rerunExportView.addEventListener('input', onPowerPlanInput);
+        rerunExportView.addEventListener('change', onPowerPlanInput);
 
         // Leaving the box saves at once, but it turns back into reading text
         // only after the click that left it: the change in height would
@@ -5543,12 +5904,13 @@
                 const context = rerunExportContext(entry).map(text => ` · ${escapeHtml(text)}`).join('');
                 return `<h3 style="margin:24px 0 2px">${i + 1}. ${entry.url ? `<a href="${escapeAttr(entry.url)}">${name}</a>` : name}</h3>`
                     + (entry.code ? `<p style="margin:0;color:#888;font-size:12px"><code>${escapeHtml(entry.code)}</code></p>` : '')
-                    + `<p style="margin:0 0 6px;color:#555"><b style="color:#2c2c2c">${escapeHtml(entry.type?.statement || '')}</b>${context}</p>`
+                    + `<p style="margin:0 0 6px;color:#555"><b style="color:#2c2c2c">${escapeHtml(entry.statement || '')}</b>${context}</p>`
                     + noteParagraphs(entry.notes).map(({ label, text }) =>
                         `<p style="margin:0 0 10px">${label ? `<b>${escapeHtml(label)}:</b> ` : ''}${linkParts(text).map(part => {
                             const shown = escapeHtml(part.text).replace(/\n/g, '<br>');
                             return part.url ? `<a href="${escapeAttr(part.url)}">${shown}</a>` : shown;
-                        }).join('')}</p>`).join('');
+                        }).join('')}</p>`).join('')
+                    + `<p style="margin:0 0 10px"><b>POWER PLAN:</b> ${escapeHtml(entry.powerPlan)}</p>`;
             }).join('');
             return `<h2 style="margin:0">${title}</h2><p style="margin:0;color:#555">${escapeHtml(detail)}</p>${items}`;
         }
@@ -5558,9 +5920,10 @@
             return [`${title}\n${detail}`, ...entries.map((entry, i) => [
                 `${i + 1}. ${entry.name}`,
                 entry.code,
-                [entry.type?.statement, ...rerunExportContext(entry)].filter(Boolean).join(' · '),
+                [entry.statement, ...rerunExportContext(entry)].filter(Boolean).join(' · '),
                 entry.url,
-                ...noteParagraphs(entry.notes).map(({ label, text }) => `\n${label ? `${label}: ` : ''}${text}`)
+                ...noteParagraphs(entry.notes).map(({ label, text }) => `\n${label ? `${label}: ` : ''}${text}`),
+                `\nPOWER PLAN: ${entry.powerPlan}`
             ].filter(Boolean).join('\n'))].join('\n\n');
         }
 
@@ -5571,9 +5934,10 @@
             const plain = text => String(text).replace(/[\\`*_\[\]<>#|]/g, '\\$&');
             return [`# ${title}\n\n${detail}`, ...entries.map((entry, i) => [
                 `## ${i + 1}. ${entry.url ? `[${plain(entry.name)}](<${entry.url}>)` : plain(entry.name)}`,
-                [`**${entry.type?.statement || ''}**`, ...rerunExportContext(entry).map(plain),
+                [`**${entry.statement || ''}**`, ...rerunExportContext(entry).map(plain),
                     entry.code && `\`${entry.code.replace(/`/g, '')}\``].filter(Boolean).join(' · '),
-                ...noteParagraphs(entry.notes).map(({ label, text }) => `${label ? `**${label}:** ` : ''}${text}`)
+                ...noteParagraphs(entry.notes).map(({ label, text }) => `${label ? `**${label}:** ` : ''}${text}`),
+                `**POWER PLAN:** ${entry.powerPlan}`
             ].filter(Boolean).join('\n\n'))].join('\n\n') + '\n';
         }
 
@@ -5620,7 +5984,9 @@
         // The document's own rules from styles.css, so the downloaded file looks
         // like the tab without a second copy of its styling.
         function rerunExportCss() {
-            const wanted = /:root|\.rerun-export|\.experiment-id/;
+            // The tab's own rules, plus its power plans' (pill, rate chips,
+            // links, look schedule) which it shares with the rerun panel.
+            const wanted = /:root|\.rerun-export|\.experiment-id|\.rerun-plan|\.table-look-schedule/;
             return Array.from(document.styleSheets)
                 .filter(sheet => sheet.href?.startsWith(location.origin))
                 .flatMap(sheet => Array.from(sheet.cssRules))
@@ -5647,6 +6013,10 @@
         // to click but its links.
         async function rerunExportFile() {
             closeExportFields();
+            if (exportPlanEditing.size) {
+                exportPlanEditing.clear();
+                renderRerunExport();
+            }
             const content = rerunExportView.cloneNode(true);
             content.removeAttribute('id');
             content.querySelectorAll('.rerun-export-notes').forEach(node => {
@@ -5654,7 +6024,7 @@
                 node.removeAttribute('tabindex');
                 delete node.dataset.entryKey;
             });
-            content.querySelectorAll('.rerun-export-add-notes').forEach(node => node.remove());
+            content.querySelectorAll('.rerun-export-add-notes, .rerun-export-plan-edit, .rerun-export-plan-done, .rerun-plan-schedule-toggle, .rerun-plan-reset').forEach(node => node.remove());
             content.querySelectorAll('.rerun-export-tile').forEach(node => {
                 const tile = el('div', { class: 'rerun-export-tile' });
                 tile.innerHTML = node.innerHTML;
@@ -5936,36 +6306,33 @@ ${rerunExportCss()}
         function buildRerunPanelAction(row, state) {
             if (state.instanceId) return buildGroupAsCompoundAction(state.instanceId);
             const key = row.dataset.selectionKey;
-            // Open on an entry already on the list: the "rerun" decision is
-            // made, so Rerun shows selected (clicking it again takes the entry
-            // off the list, keeping its type and notes in the panel), Don't
-            // rerun is blocked, and "+ Add another" plans a second idea.
+            // The Decision row chooses; this button saves the choice, whichever
+            // it is. Once saved it shows "✓ Saved" (clicking it undoes it).
+            const entryKey = state.openEntryId || draftEntryKey(key);
+            const decision = decisionFor(entryKey);
+            const saveBtn = (action, tip, extra = {}) => el('button', {
+                type: 'button',
+                class: 'rerun-panel-btn rerun-panel-btn-add',
+                textContent: 'Save decision',
+                dataset: { action, selectionKey: key, tip, ...extra }
+            });
+            const savedBtn = (action, tip, extra = {}) => el('button', {
+                type: 'button',
+                class: 'rerun-panel-btn rerun-panel-btn-add is-selected',
+                textContent: '✓ Saved',
+                'aria-pressed': 'true',
+                dataset: { action, selectionKey: key, tip, ...extra }
+            });
+
+            // Open on an entry already on the list.
             if (state.openEntryId) {
+                if (decision === 'decline') {
+                    return el('div', { class: 'rerun-panel-actions' }, [
+                        saveBtn('switch-to-decline', 'Save as don’t rerun. This takes it off the rerun list.', { instanceId: state.openEntryId })
+                    ]);
+                }
                 return el('div', { class: 'rerun-panel-actions' }, [
-                    el('button', {
-                        type: 'button',
-                        class: 'rerun-panel-btn rerun-panel-btn-add is-selected',
-                        textContent: '✓ Rerun',
-                        'aria-pressed': 'true',
-                        dataset: {
-                            action: 'undo-rerun',
-                            selectionKey: key,
-                            instanceId: state.openEntryId,
-                            tip: 'On the rerun list. Click to take it off again.'
-                        }
-                    }),
-                    el('button', {
-                        type: 'button',
-                        class: 'rerun-panel-btn rerun-panel-btn-decline',
-                        textContent: 'Don’t rerun',
-                        // Switching takes this entry off the list; with several
-                        // planned, that would silently drop the others.
-                        'aria-disabled': state.listedCount > 1 ? 'true' : null,
-                        dataset: state.listedCount > 1
-                            ? { selectionKey: key, tip: `${state.listedCount} reruns planned. Remove the others on the Rerun tab first.` }
-                            : { action: 'switch-to-decline', selectionKey: key, instanceId: state.openEntryId,
-                                tip: 'Switch to don’t rerun. This takes it off the rerun list.' }
-                    }),
+                    savedBtn('undo-rerun', 'On the rerun list. Click to take it off again.', { instanceId: state.openEntryId }),
                     el('button', {
                         type: 'button',
                         class: 'rerun-panel-btn rerun-panel-btn-link',
@@ -5973,7 +6340,7 @@ ${rerunExportCss()}
                         dataset: { action: 'add-another', selectionKey: key, tip: 'Plan another rerun idea for this test' }
                     }),
                     // Deletes the entry outright (confirmed, as on the Rerun tab),
-                    // unlike un-selecting ✓ Rerun, which keeps its type and notes.
+                    // unlike un-selecting ✓ Saved, which keeps its type and notes.
                     el('button', {
                         type: 'button',
                         class: 'rerun-panel-btn rerun-panel-btn-link rerun-panel-btn-remove',
@@ -5982,62 +6349,22 @@ ${rerunExportCss()}
                     })
                 ]);
             }
-            // This experiment already has at least one entry on the list --
-            // the row's own icon/highlight already show that one's saved
-            // state, so the button says so too, rather than reading like a
-            // plain first "Rerun" when it will actually add a second entry.
-            const rerunBtn = el('button', {
-                type: 'button',
-                class: 'rerun-panel-btn rerun-panel-btn-add',
-                textContent: state.listedCount > 0 ? 'Rerun Another' : 'Rerun',
-                dataset: {
-                    action: 'add-rerun',
-                    selectionKey: key,
-                    tip: state.listedCount > 0
-                        ? `Add another entry (${state.listedCount} already on the list)`
-                        : 'Add to the rerun list'
-                }
-            });
-            // The other decision: not worth a rerun. Once decided, the same
-            // button shows as selected ("✓ Don't rerun", filled) so the choice
-            // reads at a glance; clicking it again undoes it. Rerun still
-            // works and replaces the decision.
-            let declineEl;
-            if (state.declined) {
-                declineEl = [
-                    el('button', {
-                        type: 'button',
-                        class: 'rerun-panel-btn rerun-panel-btn-decline is-selected',
-                        textContent: '✓ Don’t rerun',
-                        'aria-pressed': 'true',
-                        dataset: { action: 'undo-decline', selectionKey: key, tip: 'Decided not to rerun. Click to undo.' }
-                    })
-                ];
-            } else {
-                // The two decisions exclude each other: a test with entries on
-                // the rerun list is already decided "rerun", so it can't also be
-                // declined (going back and forth would pile up entries).
-                const planned = state.listedCount > 0;
-                declineEl = [el('button', {
-                    type: 'button',
-                    class: 'rerun-panel-btn rerun-panel-btn-decline',
-                    textContent: 'Don’t rerun',
-                    // Not the disabled attribute: browsers show no hover tip on a
-                    // disabled button, and the tip is the explanation.
-                    'aria-disabled': planned ? 'true' : null,
-                    dataset: {
-                        action: 'decline-rerun',
-                        selectionKey: key,
-                        tip: planned
-                            ? 'Already planned for rerun. Remove its entries on the Rerun tab first.'
-                            : 'Decide not to rerun this test. The notes above are kept as the reason.'
-                    }
-                })];
+
+            if (decision === 'decline') {
+                return el('div', { class: 'rerun-panel-actions' }, [state.declined
+                    ? savedBtn('undo-decline', 'Decided not to rerun. Click to undo.')
+                    : saveBtn('decline-rerun', 'Save the decision not to rerun. The notes above are kept as the reason.')]);
             }
+            const rerunBtn = saveBtn('add-rerun', state.declined
+                ? 'Add to the rerun list, replacing the decision not to rerun'
+                : state.listedCount > 0
+                ? `Add another entry (${state.listedCount} already on the list)`
+                : 'Add to the rerun list');
+            if (state.listedCount > 0) rerunBtn.textContent = 'Save another';
             // Only once this row is one of two or more checked -- a single
             // checked row has nothing to compound with.
             if (compoundSelectedKeys.size < 2 || !compoundSelectedKeys.has(draftEntryKey(key))) {
-                return el('div', { class: 'rerun-panel-actions' }, [rerunBtn, ...declineEl]);
+                return el('div', { class: 'rerun-panel-actions' }, [rerunBtn]);
             }
             const compoundBtn = el('button', {
                 type: 'button',
@@ -6049,78 +6376,647 @@ ${rerunExportCss()}
                     tip: `Add all ${compoundSelectedKeys.size} checked experiments to the rerun list together`
                 }
             });
-            return el('div', { class: 'rerun-panel-actions' }, [rerunBtn, compoundBtn, ...declineEl]);
-        }
-
-        // Entry keys whose reference section (original change + screenshots)
-        // was flipped from its default: open for a draft, where it informs the
-        // decision being made, collapsed for an entry already on the list,
-        // where a column of tall screenshots would bury the list. Session-only,
-        // like open drafts.
-        const referenceToggled = new Set();
-
-        function isReferenceOpen(entryKey, state) {
-            const defaultOpen = !state.instanceId;
-            return referenceToggled.has(entryKey) ? !defaultOpen : defaultOpen;
-        }
-
-        function referenceToggleText(open, change, shotCount) {
-            const parts = [
-                change ? 'original change' : null,
-                shotCount ? `${shotCount} screenshot${shotCount === 1 ? '' : 's'}` : null
-            ].filter(Boolean).join(' & ');
-            return `${open ? 'Hide' : 'Show'} ${parts}`;
-        }
-
-        function buildReferenceToggle(entryKey, selectionKey, open, change, shotCount) {
-            return el('button', {
-                type: 'button',
-                class: 'rerun-reference-toggle' + (open ? ' is-open' : ''),
-                textContent: referenceToggleText(open, change, shotCount),
-                'aria-expanded': String(open),
-                dataset: { entryKey, selectionKey }
-            });
+            return el('div', { class: 'rerun-panel-actions' }, [rerunBtn, compoundBtn]);
         }
 
         function buildChangeFull(change) {
             return el('div', { class: 'rerun-change-full' }, [
-                el('div', { class: 'rerun-type-label', textContent: 'Original change' }),
+                el('div', { class: 'rerun-panel-label', textContent: 'Original change' }),
                 el('p', { class: 'rerun-change-full-text', textContent: change })
             ]);
         }
 
-        // Opens or closes just this panel's reference section, in place.
-        // Rebuilding every panel (syncRerunNoteRows) would shorten the page
-        // while the images reload, and the browser would move the scroll.
-        tableBody.addEventListener('click', function(e) {
-            const btn = e.target.closest('.rerun-reference-toggle');
-            if (!btn) return;
-            e.stopPropagation();
-            const { entryKey, selectionKey } = btn.dataset;
-            if (referenceToggled.has(entryKey)) referenceToggled.delete(entryKey);
-            else referenceToggled.add(entryKey);
+        // ---- Power plan: how long a rerun should run ----
+        // Under each panel's Notes: a method, an MDE, an alpha (the header's to
+        // start) and a target power (80% to start), and the run time that
+        // reaches that power at this test's own traffic per day, base rate or
+        // spread.
+        // Fixed horizon, group sequential (5 looks) and mSPRT (a check a day)
+        // use the same exact power functions as the Power column. The link
+        // opens the changeandmeasure planner with the same scenario.
+        const POWER_PLAN_TARGET = 80;
+        // Past a year still shows the real length (in years); past ten, too far to plan.
+        const POWER_PLAN_MAX_DAYS = 3650;
+        const POWER_PLANNER_URL = 'https://changeandmeasure.com/tools/power-planner.html';
+        const POWER_PLAN_METHODS = {
+            fixed: { label: 'Fixed horizon', inline: 'Fixed-horizon', short: 'fixed horizon',
+                hint: 'One look, at the end: commit to the full run.' },
+            group: { label: 'Group sequential (5 looks)', inline: 'Group sequential (5 looks)', short: 'group sequential, 5 looks',
+                hint: 'Can stop early at a look with a clear result.' },
+            msprt: { label: 'Sequential (mSPRT)', inline: 'Sequential (mSPRT)', short: 'sequential (mSPRT), checked daily',
+                hint: 'Safe to check any day.' }
+        };
+        const powerPlanState = new Map();
 
-            const topBefore = btn.getBoundingClientRect().top;
-            const open = !btn.classList.contains('is-open');
-            const noteRow = btn.closest('.rerun-note-row');
-            const item = itemForSelectionKey(selectionKey);
-            const change = item?.change;
-
-            btn.classList.toggle('is-open', open);
-            btn.setAttribute('aria-expanded', String(open));
-            btn.textContent = referenceToggleText(open, change, item?.screenshots?.length || 0);
-
-            noteRow.querySelector('.rerun-change-full')?.remove();
-            if (noteRow.nextElementSibling?.classList.contains('rerun-screenshot-row')) noteRow.nextElementSibling.remove();
-            if (open) {
-                if (change) btn.after(buildChangeFull(change));
-                const screenshotRow = buildRerunScreenshotRow(selectionKey, noteRow.classList.contains('sub-row-note'));
-                if (screenshotRow) noteRow.after(screenshotRow);
+        function powerPlanStateFor(entryKey, selectionKey) {
+            if (!powerPlanState.has(entryKey)) {
+                const saved = detailFor(entryKey).powerPlan;
+                powerPlanState.set(entryKey, saved ? { ...saved, recommended: false } : recommendPowerPlan(selectionKey, entryKey));
             }
-            // The clicked link stays where it was on screen.
-            const shift = btn.getBoundingClientRect().top - topBefore;
-            if (shift) window.scrollBy(0, shift);
+            return powerPlanState.get(entryKey);
+        }
+
+        // The plan in words, for the Export: "Fixed horizon, better or worse, 5%
+        // change on Signups at α 0.05: ~3 weeks (22 days), 206k visitors".
+        function powerPlanText(entryKey, selectionKey) {
+            const plan = powerPlanStateFor(entryKey, selectionKey);
+            const result = planRunDays(selectionKey, plan, entryKey);
+            const hyp = POWER_PLAN_HYPOTHESES[plan.hypothesis] || POWER_PLAN_HYPOTHESES['two-sided'];
+            const metric = result.label || `the ${plan.metric} metric`;
+            const rule = planShipRule(selectionKey, plan, result);
+            const settings = `${POWER_PLAN_METHODS[plan.method].label}, ${hyp.label}, ${plan.mde}% ${hyp.after} on ${metric} at α ${plan.alpha} with ${plan.power ?? POWER_PLAN_TARGET}% power`;
+            if (result.days === 0) return `${settings}: the original’s ${compactVisitors(result.pooled)} visitors alone had the power, so plan for a smaller change.`;
+            return result.error
+                ? `${settings}: can’t plan (${result.error}).`
+                : `${settings}${planBaseline(selectionKey, plan, result) ? ` (${planBaseline(selectionKey, plan, result).text.toLowerCase()})` : ''}: ${planUpTo(plan).toLowerCase()}${formatRunLength(result.days)}, ${compactVisitors(result.visitors)} ${result.pooled ? 'new visitors total' : 'total visitors'} at ${formatSamplePerDay(result.perDay)}`
+                    // The power is already in the settings: only the false positive rate.
+                    + `${(planRisks(plan, result) || []).filter(r => !r.valueFirst).map(r => `; ${r.label.toLowerCase()} ${r.value}`).join('')}.`
+                    + (rule ? ' ' + rule.sentence : '');
+        }
+
+        // The recommendation a plan starts from: fixed horizon at the header's
+        // alpha, on whichever metric (primary or secondary) can catch the
+        // smallest lift within ~6 weeks at this test's traffic; the primary
+        // when they tie. No metric gets there: the primary at the largest
+        // step, so the plan says how far off it is.
+        const POWER_PLAN_MDE_STEPS = [2, 3, 5, 7.5, 10, 15, 20];
+        const POWER_PLAN_GOOD_DAYS = 42;
+        // As in the changeandmeasure planner: two-sided ("better or worse") at
+        // α/2 a side; superiority ("better") and non-inferiority ("not worse")
+        // one-sided at the full α. Non-inferiority is sized on its margin,
+        // assuming the true effect is flat.
+        const POWER_PLAN_HYPOTHESES = {
+            'two-sided': { label: 'better or worse', before: 'to catch a', after: 'change' },
+            superiority: { label: 'better', before: 'to catch a', after: 'lift' },
+            'non-inferiority': { label: 'not worse', before: 'within a', after: 'margin' }
+        };
+        function recommendPowerPlan(selectionKey, entryKey = null) {
+            const alpha = getSelectedAlpha();
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            // The test's own hypothesis (Rerun's 2-TAIL / SUPERIORITY / NON-INF).
+            const hypothesis = POWER_PLAN_HYPOTHESES[item?.hypothesis || experiment?.hypothesis] ? (item?.hypothesis || experiment?.hypothesis) : 'two-sided';
+            const metrics = ['primary'];
+            if (experiment && (item.secondaryMetricType || experiment.secondaryMetricType)) metrics.push('secondary');
+            // Per metric: the smallest step that fits in ~6 weeks, but never a
+            // larger lift than the test itself measured on that metric (a rerun
+            // sized for 15% can't confirm a +4.4%). A margin (non-inferiority)
+            // isn't capped by the effect.
+            const plans = metrics.map(metric => {
+                const step = POWER_PLAN_MDE_STEPS.find(mde =>
+                    (planRunDays(selectionKey, { method: 'fixed', hypothesis, metric, mde, alpha }, entryKey).days ?? Infinity) <= POWER_PLAN_GOOD_DAYS);
+                const observed = Math.abs(Number(metric === 'secondary'
+                    ? (item?.secondaryMetric ?? experiment?.secondaryMetric)
+                    : (item?.primaryMetric ?? experiment?.primaryMetric)));
+                let mde = step ?? POWER_PLAN_MDE_STEPS[POWER_PLAN_MDE_STEPS.length - 1];
+                // Rounded down to a whole percent (4.44 -> 4); under 1%, to a tenth.
+                if (hypothesis !== 'non-inferiority' && observed > 0 && observed < mde) {
+                    mde = observed >= 1 ? Math.floor(observed) : Math.max(0.1, Math.floor(observed * 10) / 10);
+                }
+                const days = planRunDays(selectionKey, { method: 'fixed', hypothesis, metric, mde, alpha }, entryKey).days ?? Infinity;
+                return { metric, mde, days };
+            });
+            // The primary, unless it can't finish in ~6 weeks: then the quicker plan.
+            const best = plans[0].days <= POWER_PLAN_GOOD_DAYS || plans.length === 1
+                ? plans[0]
+                : plans.reduce((a, b) => (b.days < a.days ? b : a));
+            return {
+                method: 'fixed',
+                hypothesis,
+                metric: best.metric,
+                mde: best.mde,
+                alpha,
+                power: POWER_PLAN_TARGET,
+                recommended: true
+            };
+        }
+
+        // The test a selection key belongs to (dates and traffic live on it) and
+        // the item itself (a comparison carries its own rate and spread).
+        function powerPlanSubject(selectionKey) {
+            const experiment = experimentForSelectionKey(selectionKey.split('::')[0]);
+            const item = itemForSelectionKey(selectionKey) || experiment;
+            return { experiment, item };
+        }
+
+        // The metric a plan sizes for: the primary, or the secondary (a rerun
+        // may well move to a metric with more power).
+        function powerPlanMetric(experiment, item, metric) {
+            if (metric === 'secondary') {
+                const type = item.secondaryMetricType || experiment.secondaryMetricType;
+                const rate = item.secondaryBaseRate ?? experiment.secondaryBaseRate;
+                return {
+                    type,
+                    base: rate != null ? (rate === 0 ? 0 : rate) : getExperimentBaseRate(item.baseRate != null ? item : experiment),
+                    cv: item.secondaryCV ?? experiment.secondaryCV ?? null,
+                    label: shortMetricLabel(item.secondaryMetricLabel || experiment.secondaryMetricLabel) || 'secondary metric'
+                };
+            }
+            return {
+                type: item.primaryMetricType || experiment.primaryMetricType,
+                base: getExperimentBaseRate(item.baseRate != null ? item : experiment),
+                cv: item.primaryCV ?? experiment.primaryCV ?? null,
+                label: shortMetricLabel(item.primaryMetricLabel || experiment.primaryMetricLabel) || 'primary metric'
+            };
+        }
+
+        // With "Meta-analyze with the original" ticked on the entry, the rerun
+        // is pooled with the original run (the same change, the same metric):
+        // the original's visitors count toward the sample, so the rerun needs
+        // only what's missing, or nothing when the original alone gets there.
+        // Fixed-effect pooling; for the sequential methods an approximation,
+        // with the looks spread over the rerun only.
+        function originalSampleFor(experiment, item) {
+            const n = Number(item?.sampleSize ?? experiment?.sampleSize);
+            if (n > 0) return n;
+            const arms = (Number(item?.controlN) || 0) + (Number(item?.treatmentN) || 0);
+            return arms > 0 ? arms : 0;
+        }
+
+        function planRunDays(selectionKey, { method, hypothesis = 'two-sided', metric, mde, alpha, power = POWER_PLAN_TARGET }, entryKey = null) {
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            if (!experiment) return { error: 'test not loaded' };
+            const perDay = samplePerDay(experiment);
+            if (!perDay) return { error: 'needs the test’s start and end dates for its traffic' };
+            if (!(mde > 0) || !(alpha > 0 && alpha < 1)) return { error: 'set an MDE above 0 and an alpha between 0 and 1' };
+            if (!(power >= 50 && power <= 99)) return { error: 'set a power between 50% and 99%' };
+            const { type, base, cv, label } = powerPlanMetric(experiment, item, metric);
+            if (!type) return { error: 'this test has no secondary metric' };
+            // The power functions take a two-sided alpha; a one-sided test at α
+            // is the two-sided one at 2α (the group design's own one-sided mode).
+            const testAlpha = hypothesis === 'two-sided' ? alpha : Math.min(0.999, 2 * alpha);
+            const pooled = entryKey && metaPoolsSample(entryKey) ? originalSampleFor(experiment, item) : 0;
+            const powerFor = days => {
+                const n = pooled + Math.round(perDay * days);
+                return method === 'fixed'
+                    ? recalculatePower(n, type, mde, base, cv, testAlpha)
+                    : recalculateSequentialPower(n, type, mde, base, cv, method, Math.max(1, Math.round(days)), testAlpha);
+            };
+            if (powerFor(1) == null) return { error: 'needs the metric’s base rate (binary) or spread (continuous)' };
+            if (pooled && powerFor(0) >= power) return { days: 0, perDay, visitors: 0, pooled, type, base, cv, label };
+            if (powerFor(POWER_PLAN_MAX_DAYS) < power) return { error: 'over 10 years at this traffic: try a larger MDE or a looser alpha', perDay };
+            let lo = 1, hi = POWER_PLAN_MAX_DAYS;
+            while (lo < hi) {
+                const mid = Math.floor((lo + hi) / 2);
+                if (powerFor(mid) >= power) hi = mid; else lo = mid + 1;
+            }
+            return { days: lo, perDay, visitors: Math.round(perDay * lo), pooled, type, base, cv, label };
+        }
+
+        // What the plan is sized on: a conversion metric's control rate, or a
+        // mean metric's control mean per visitor and its spread (SD / mean).
+        // The arm counts it comes from go in the tooltip.
+        function planBaseline(selectionKey, plan, result) {
+            if (result.error || !result.type) return null;
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            const arms = plan.metric === 'secondary'
+                ? (item?.secondaryArms ?? experiment?.secondaryArms)
+                : (item?.primaryArms ?? experiment?.primaryArms);
+            const control = arms?.control;
+            const counts = control?.visitors && control.events != null
+                ? `Control: ${Math.round(control.events).toLocaleString('en-US')} / ${control.visitors.toLocaleString('en-US')} visitors.`
+                : '';
+            const pooledText = result.pooled ? ` · pooled with the original’s ${compactVisitors(result.pooled)}` : '';
+            if (result.type === 'binary') {
+                return {
+                    text: `Base rate ${formatPlanNumber(result.base)}%${pooledText}`,
+                    inline: `at ${formatPlanNumber(result.base)}%`,
+                    tip: `The base rate the plan is sized on: the control’s conversion rate. ${counts}`.trim()
+                };
+            }
+            const mean = control?.visitors && control.events != null ? control.events / control.visitors : null;
+            const spread = result.cv > 0 ? `spread ${formatPlanNumber(result.cv)}×` : null;
+            return {
+                text: [mean != null ? `Control ${formatPlanNumber(mean)} per visitor` : 'Mean metric', spread].filter(Boolean).join(', ') + pooledText,
+                // The spread is in the tooltip, keeping the sentence to one line.
+                inline: mean != null ? `at ${formatPlanNumber(mean)} per visitor` : (spread ? `(${spread})` : ''),
+                tip: `A mean metric (events per visitor), sized on its spread: the control’s SD is ${formatPlanNumber(result.cv)}× its mean. ${counts}`.trim()
+            };
+        }
+
+        // 3 significant figures, never more than needed: 9.5, 0.095, 3.86.
+        function formatPlanNumber(n) {
+            return Number(Number(n).toPrecision(3)).toLocaleString('en-US', { maximumFractionDigits: 6 });
+        }
+
+        // The plan's error rates, named and ordered as in changeandmeasure's
+        // alpha + MDE sweet spots lesson:
+        //   False positive rate: share of ideas that do nothing that still win
+        //     (α⁺: α/2 two-sided, α one-sided).
+        //   False negative rate: share of real effects of the plan's size that
+        //     go unproven (1 − power; the summary bar's Miss Rate).
+        // Both describe the plan itself, exactly. Its false positive risk (the
+        // share of wins that are false) is left to the summary bar: it needs a
+        // success rate estimated from past wins, which drifts with alpha.
+        // Simpler than the lesson's model: every real effect is the plan's
+        // size, and every other idea is flat (the lesson also has losers, which
+        // win less often, and a spread of real lifts, more of them missed).
+        // Non-inferiority: the false positive rate is α (called non-inferior
+        // when it is in fact a margin worse).
+        function planRisks(plan, result) {
+            if (result.error) return null;
+            const power = (plan.power ?? POWER_PLAN_TARGET) / 100;
+            const ni = plan.hypothesis === 'non-inferiority';
+            const alphaPos = plan.hypothesis === 'two-sided' ? plan.alpha / 2 : plan.alpha;
+            const sequentialNote = plan.method === 'fixed' ? '' : ' Under a sequential design α is an upper bound, so this leans high.';
+            // Green at the textbook setting or better (α 0.05 two-sided, 80%
+            // power), orange up to 10% / 50%, red past that.
+            const band = (pct, good, poor) => (pct <= good ? 'good' : pct <= poor ? 'warning' : 'danger');
+            const fpPct = alphaPos * 100;
+            const fnPct = (1 - power) * 100;
+            return [{
+                label: 'False positive rate',
+                value: `${formatPlanNumber(fpPct)}%`,
+                level: band(fpPct, 2.5 + 1e-9, 10),
+                tip: ni
+                    ? `How often a change that is really ${plan.mde}% worse is still called non-inferior: α.${sequentialNote}`
+                    : `How often an idea that does nothing still comes out as a win: ${plan.hypothesis === 'two-sided' ? 'α/2 (a two-sided test, wins only)' : 'α (one-sided)'}.${sequentialNote}`
+            }, {
+                // The power itself, short ("80% power"), banded by what it
+                // misses: the false negative rate, 1 − power, in its tip.
+                label: 'power',
+                value: `${Math.round(power * 100)}%`,
+                valueFirst: true,
+                level: band(fnPct, 20 + 1e-9, 50),
+                tip: `Misses a real ${plan.mde}% ${ni ? 'non-inferior result (a flat change)' : 'change'} ${Math.round(fnPct)}% of the time (the false negative rate, 1 − power). Smaller real effects are missed more often.`
+            }];
+        }
+
+        // A sequential plan's run is the most it takes: it can stop sooner.
+        function planUpTo(plan) {
+            return plan.method === 'fixed' ? '' : 'Up to ';
+        }
+
+        function formatRunLength(days) {
+            if (days < 7) return `1 week (the sample needs ${days} day${days === 1 ? '' : 's'}; run a full weekly cycle)`;
+            if (days > 365) return `~${(days / 365).toFixed(1)} years (${days.toLocaleString('en-US')} days)`;
+            return days < 14 ? `${days} days` : `~${Math.round(days / 7)} weeks (${days} days)`;
+        }
+
+        // The same scenario in the changeandmeasure planner (its share-link
+        // format: an LZ-compressed JSON array of compact scenarios, plus a).
+        function powerPlannerLink(selectionKey, plan, result) {
+            if (typeof LZString === 'undefined' || !result.perDay) return null;
+            const { experiment } = powerPlanSubject(selectionKey);
+            const scenario = {
+                n: experiment?.name || 'Rerun',
+                t: result.type === 'continuous' ? 'c' : 'b',
+                tr: Math.round(result.perDay * 7),
+                tp: 'w'
+            };
+            if (scenario.t === 'b') {
+                scenario.br = result.base;
+                scenario.l = plan.mde;
+            } else {
+                scenario.ba = 10;  // a placeholder: relative effects don't depend on it
+                scenario.e = plan.mde / 100;
+                if (result.cv > 0) scenario.sd = Math.round(result.cv * 1000) / 10;
+            }
+            if (plan.hypothesis === 'superiority') scenario.tt = 's';
+            if (plan.hypothesis === 'non-inferiority') {
+                // Sized on the margin with a flat true effect.
+                scenario.tt = 'ni';
+                scenario.ni = plan.mde;
+                if (scenario.t === 'b') scenario.l = 0; else scenario.e = 0;
+            }
+            if (plan.method === 'group') scenario.mt = 'sq';
+            if (plan.method === 'msprt') scenario.mt = 'ms';
+            const params = new URLSearchParams();
+            params.set('s', LZString.compressToEncodedURIComponent(JSON.stringify([scenario])));
+            if ((plan.power ?? POWER_PLAN_TARGET) !== 80) params.set('p', plan.power);
+            if (plan.alpha !== 0.05) params.set('a', plan.alpha);
+            return `${POWER_PLANNER_URL}?${params.toString()}`;
+        }
+
+        // "206k" / "8,400": visitor counts at a glance.
+        function compactVisitors(n) {
+            if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`;
+            return n >= 10000 ? `${Math.round(n / 1000)}k` : Math.round(n).toLocaleString('en-US');
+        }
+
+        // Fills one plan's label, result, hint and link in place.
+        function refreshPowerPlan(planEl) {
+            const { entryKey, selectionKey } = planEl.dataset;
+            const plan = powerPlanStateFor(entryKey, selectionKey);
+            const result = planRunDays(selectionKey, plan, entryKey);
+            // "Recommended plan" until the plan is edited, then "Power plan".
+            planEl.querySelector('.rerun-plan-label').textContent = plan.recommended ? 'Recommended plan' : 'Power plan';
+            const out = planEl.querySelector('.rerun-plan-result');
+            // The pill on a line of its own; the hint and links below it.
+            if (!out.nextElementSibling?.classList.contains('rerun-plan-risks')) {
+                out.after(el('span', { class: 'rerun-plan-risks' }), el('span', { class: 'rerun-plan-break' }), el('span', { class: 'rerun-plan-base' }));
+            }
+            const risks = planRisks(plan, result);
+            const risksEl = planEl.querySelector('.rerun-plan-risks');
+            risksEl.hidden = !risks;
+            // The decision rule first, continuing the dark bar ("Ship if lift >
+            // +2.1%"), its full sentence in the tooltip; then the error rates,
+            // the value alone coloured by its band.
+            const rule = planShipRule(selectionKey, plan, result);
+            // Black and as large as the run time: the two headline answers.
+            const ruleSegment = rule ? [el('span', {
+                class: 'rerun-plan-ship',
+                'data-tip': rule.sentence + '\n\n' + rule.tip
+            }, [el('span', { class: 'rerun-plan-head', textContent: rule.head }),
+                rule.detail ? el('span', { class: 'rerun-plan-detail', textContent: rule.detail }) : null].filter(Boolean))] : [];
+            risksEl.replaceChildren(...ruleSegment, ...(risks || []).map(r =>
+                el('span', { class: 'rerun-plan-risk' + (r.level ? ` is-${r.level}` : ''), 'data-tip': r.tip }, (r.valueFirst
+                    ? [el('strong', { class: 'rerun-plan-risk-value', textContent: r.value }), el('span', { textContent: r.label })]
+                    : [el('span', { textContent: r.label }), el('strong', { class: 'rerun-plan-risk-value', textContent: r.value })]))));
+            const baseline = planBaseline(selectionKey, plan, result);
+            const baseEl = planEl.querySelector('.rerun-plan-base');
+            // The panel shows it in the sentence, after the metric (pooling is
+            // in the pill's tip); the Export, as a line under the pill.
+            const inlineEl = planEl.querySelector('.rerun-plan-base-inline');
+            if (inlineEl) {
+                inlineEl.hidden = !baseline?.inline;
+                inlineEl.textContent = baseline?.inline || '';
+                if (baseline) inlineEl.dataset.tip = baseline.tip;
+            }
+            baseEl.hidden = !baseline || Boolean(inlineEl);
+            baseEl.textContent = baseline ? baseline.text : '';
+            if (baseline) baseEl.dataset.tip = baseline.tip; else delete baseEl.dataset.tip;
+            out.classList.toggle('is-error', Boolean(result.error));
+            if (result.error) out.textContent = `can’t plan: ${result.error}`;
+            else if (result.days === 0) out.textContent = `The original alone had ${plan.power ?? POWER_PLAN_TARGET}% power here: plan for a smaller change`;
+            else {
+                // The run time as the headline ("~8 weeks"), its days and the
+                // visitors smaller beside it.
+                const [, head, days] = formatRunLength(result.days).match(/^(.*?)(?: \((.*)\))?$/);
+                out.replaceChildren(
+                    el('span', { class: 'rerun-plan-head', textContent: planUpTo(plan) + head }),
+                    document.createTextNode(' '),
+                    el('span', { class: 'rerun-plan-detail', textContent: [days, `${compactVisitors(result.visitors)} ${result.pooled ? 'new visitors total' : 'total visitors'}`].filter(Boolean).join(' · ') }));
+            }
+            if (result.error) delete out.dataset.tip;
+            else if (result.days === 0) out.dataset.tip = `The original’s ${result.pooled.toLocaleString('en-US')} visitors already gave ${plan.power ?? POWER_PLAN_TARGET}% power for a ${plan.mde}% change, and it wasn’t found: a rerun is for a smaller one.`;
+            else out.dataset.tip = `${result.pooled ? `Pooled with the original’s ${result.pooled.toLocaleString('en-US')} visitors. ` : ''}${plan.method === 'fixed' ? 'About' : 'At most about'} ${result.visitors.toLocaleString('en-US')} visitors at this test’s ${formatSamplePerDay(result.perDay)}, for ${plan.power ?? POWER_PLAN_TARGET}% power.`;
+            const hyp = POWER_PLAN_HYPOTHESES[plan.hypothesis] || POWER_PLAN_HYPOTHESES['two-sided'];
+            const before = planEl.querySelector('.rerun-plan-before');
+            if (before) before.textContent = hyp.before;
+            const after = planEl.querySelector('.rerun-plan-after');
+            if (after) after.textContent = hyp.after;
+            // The read-only version (Export) says the settings in words.
+            const settings = planEl.querySelector('.rerun-plan-settings');
+            if (settings) {
+                settings.textContent = [POWER_PLAN_METHODS[plan.method].label, hyp.label,
+                    `${plan.mde}% ${hyp.after} on ${result.label || 'the ' + plan.metric + ' metric'}`, `α ${plan.alpha}`,
+                    `${plan.power ?? POWER_PLAN_TARGET}% power`].join(' · ');
+            }
+            // The method's and hypothesis's hints: tooltips on their own
+            // dropdowns in the panel, a line of text in the Export.
+            const hypHint = plan.hypothesis === 'non-inferiority' ? 'Sized on the margin, assuming the change is flat.'
+                : plan.hypothesis === 'superiority' ? 'One-sided: only a win counts.' : '';
+            const hintEl = planEl.querySelector('.rerun-plan-hint');
+            if (hintEl) hintEl.textContent = [POWER_PLAN_METHODS[plan.method].hint, hypHint].filter(Boolean).join(' ');
+            const methodSelect = planEl.querySelector('.rerun-plan-method');
+            if (methodSelect) methodSelect.dataset.tip = POWER_PLAN_METHODS[plan.method].hint;
+            const hypSelect = planEl.querySelector('.rerun-plan-hypothesis');
+            if (hypSelect) {
+                if (hypHint) hypSelect.dataset.tip = hypHint;
+                else delete hypSelect.dataset.tip;
+            }
+            const link = planEl.querySelector('.rerun-plan-link');
+            const href = result.error ? null : powerPlannerLink(selectionKey, plan, result);
+            link.hidden = !href;
+            if (href) link.href = href;
+            refreshPlanSchedule(planEl, plan, result);
+        }
+
+        // POWER RECOMMENDATION, labelled like TEST TYPE, then the plan as one
+        // editable sentence in the style of a tab's rule line: "Run a [fixed-
+        // horizon] test on [Signups] to catch a [5]% lift at α [0.05] →
+        // ~3 weeks (22 days) · 206k visitors". The method's hint sits below.
+        function buildPowerPlan(entryKey, selectionKey) {
+            const plan = powerPlanStateFor(entryKey, selectionKey);
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            const metricName = which => experiment ? powerPlanMetric(experiment, item, which).label : which;
+            const hasSecondary = Boolean(experiment && (item.secondaryMetricType || experiment.secondaryMetricType));
+            const text = textContent => el('span', { class: 'tab-param-text', textContent });
+            const planEl = el('div', { class: 'rerun-plan', dataset: { entryKey, selectionKey } }, [
+                el('span', { class: 'rerun-panel-label rerun-plan-label' }),
+                el('div', { class: 'rerun-plan-sentence' }, [
+                    el('select', { class: 'tab-param-select rerun-plan-method', 'aria-label': 'Test method' },
+                        Object.entries(POWER_PLAN_METHODS).map(([value, m]) =>
+                            el('option', { value, textContent: m.inline, selected: value === plan.method }))),
+                    text('test on'),
+                    el('select', { class: 'tab-param-select rerun-plan-metric', 'aria-label': 'Metric' }, [
+                        el('option', { value: 'primary', textContent: metricName('primary'), selected: plan.metric === 'primary' }),
+                        hasSecondary ? el('option', { value: 'secondary', textContent: metricName('secondary') + ' (secondary)', selected: plan.metric === 'secondary' }) : null
+                    ]),
+                    // What the plan is sized on, beside its metric: "at 2.4%".
+                    el('span', { class: 'tab-param-text rerun-plan-base-inline' }),
+                    text('for'),
+                    el('select', { class: 'tab-param-select rerun-plan-hypothesis', 'aria-label': 'Hypothesis' },
+                        Object.entries(POWER_PLAN_HYPOTHESES).map(([value, h]) =>
+                            el('option', { value, textContent: h.label, selected: value === plan.hypothesis }))),
+                    el('span', { class: 'tab-param-text rerun-plan-before' }),
+                    el('span', { class: 'tab-param-field' }, [
+                        el('input', { type: 'number', class: 'tab-param-input rerun-plan-mde', min: '0.1', step: '0.5', value: String(plan.mde), 'aria-label': 'Lift or margin, %' }),
+                        el('span', { class: 'tab-param-suffix', textContent: '%' })
+                    ]),
+                    el('span', { class: 'tab-param-text rerun-plan-after' }),
+                    text('at α'),
+                    el('input', { type: 'number', class: 'tab-param-input rerun-plan-alpha', min: '0.001', max: '0.999', step: '0.01', value: String(plan.alpha), 'aria-label': 'Alpha' }),
+                    // Kept together, so "power" never wraps away from its field.
+                    el('span', { class: 'rerun-plan-keep' }, [
+                        text('with'),
+                        el('span', { class: 'tab-param-field' }, [
+                            el('input', { type: 'number', class: 'tab-param-input rerun-plan-power', min: '50', max: '99', step: '5', value: String(plan.power ?? POWER_PLAN_TARGET), 'aria-label': 'Power, %' }),
+                            el('span', { class: 'tab-param-suffix', textContent: '%' })
+                        ]),
+                        text('power')
+                    ])
+                ]),
+                // The outcome on its own line: how long and how many as a dark
+                // pill (like the p-value pills), then the planner.
+                el('div', { class: 'rerun-plan-outcome' }, [
+                    el('strong', { class: 'rerun-plan-result' }),
+                    el('span', { class: 'rerun-plan-actions' }, [
+                        el('button', { type: 'button', class: 'rerun-plan-schedule-toggle' }),
+                        el('a', { class: 'rerun-plan-link', target: '_blank', rel: 'noopener', textContent: 'Open in planner ↗' }),
+                        el('button', { type: 'button', class: 'rerun-plan-reset', textContent: 'Reset', 'data-tip': 'Back to the recommended plan', hidden: plan.recommended })
+                    ])
+                ]),
+                el('div', { class: 'rerun-plan-schedule' })
+            ]);
+            refreshPowerPlan(planEl);
+            return planEl;
+        }
+
+        // Entry keys whose group sequential look schedule is open (session only).
+        const openPlanSchedules = new Set();
+
+        // The decision the plan commits to, as a sentence: the observed lift
+        // to ship at. Fixed horizon: the smallest lift that comes out
+        // significant at the planned sample (about 70% of the MDE at 80%
+        // power, not the MDE itself); group sequential: each look's bar, from
+        // the look schedule; mSPRT: the always-valid bar, constant in z, so
+        // in lift it falls as the sample grows. Non-inferiority ships above
+        // the margin plus the noise allowance. `head` and `detail` make the
+        // dark bar's segment; `sentence` is the full rule, for its tooltip and
+        // the copies. Null when there's nothing to say (no plan, or the
+        // original alone had the power).
+        function planShipRule(selectionKey, plan, result) {
+            if (result.error || !result.days) return null;
+            const cv = result.type === 'binary' ? Math.sqrt((100 - result.base) / result.base) : result.cv;
+            if (!(cv > 0)) return null;
+            const ni = plan.hypothesis === 'non-inferiority';
+            const oneSided = plan.hypothesis !== 'two-sided';
+            const margin = ni ? plan.mde / 100 : 0;
+            const days = `day ${result.days.toLocaleString('en-US')}`;
+            const lift = x => formatLookLift(x).replace('-', '−');
+            const worse = !oneSided ? '; below the same bar on the other side, it’s significantly worse' : '';
+            const estimate = 'An estimate from the planned sample and the metric’s base rate or spread: if the rerun’s traffic or base rate drifts, the p-value at the end decides.';
+            if (plan.method === 'group') {
+                const rows = planLookRows(selectionKey, plan, result);
+                if (!rows) return null;
+                const first = rows[0], last = rows[rows.length - 1];
+                return {
+                    // The segment teases the first look: when, as the headline;
+                    // its bar and own p (far stricter than α) as the detail.
+                    // The rest are in the sentence and the schedule.
+                    head: `Ship at ${first.days ? `day ${first.days}` : 'look 1'}`,
+                    detail: `if lift > ${lift(first.shipLift)} · p < ${formatLookP(first.shipP)}`,
+                    sentence: `Ship at a look if the lift clears its bar: ${lift(first.shipLift)} at look 1, down to ${lift(last.shipLift)} at look ${last.look} (${days}). Stop if it falls below the futility line.`,
+                    tip: `Each look’s bars are in the ${rows.length}-look schedule${!oneSided ? '. A loss past the same bar is significantly worse' : ''}. ${estimate}`
+                };
+            }
+            const perGroup = ((result.pooled || 0) + result.visitors) / 2;
+            const se = cv * Math.sqrt(2 / perGroup);
+            const testAlpha = oneSided ? Math.min(0.999, 2 * plan.alpha) : plan.alpha;
+            if (plan.method === 'fixed') {
+                const z = getZScore(1 - testAlpha / 2);
+                const bar = z * se - margin;
+                return {
+                    head: 'Ship at end',
+                    detail: `if lift > ${lift(bar)} · p < ${plan.alpha}`,
+                    sentence: `Ship if the lift is above ${lift(bar)} at ${days}${ni ? `, no worse than −${formatPlanNumber(plan.mde)}%` : ''} (p < ${plan.alpha}). Otherwise, don’t.`,
+                    tip: (ni
+                        ? `Shipping needs the lift clear of the −${formatPlanNumber(plan.mde)}% margin by the noise allowance. `
+                        : `The smallest lift that comes out significant at the planned sample: smaller than the ${formatPlanNumber(plan.mde)}% the plan is powered for${worse}. `)
+                        + estimate
+                };
+            }
+            const c = AlwaysValidDesign.boundary(testAlpha);
+            return {
+                head: 'Ship any day',
+                // The always-valid p, which can be checked daily.
+                detail: `if lift > ${lift(c * se - margin)} · always-valid p < ${plan.alpha}`,
+                sentence: `Ship at a daily check once the lift clears the always-valid bar: ${lift(c * se - margin)} by ${days}, higher earlier. Not there by then: stop.`,
+                tip: `The bar is constant in z, so in lift it falls as the sample grows${worse}. ${estimate}`
+            };
+        }
+
+        // The plan's 5 looks (look-schedule.js, as in the changeandmeasure
+        // planner): when each falls at this test's traffic, the visitors per
+        // arm by then, and the observed lift to ship or stop at. Sized for the
+        // plan's own run, 50/50 arms.
+        function planLookRows(selectionKey, plan, result) {
+            if (plan.method !== 'group' || result.error || result.pooled || typeof buildLookRows !== 'function') return null;
+            const cv = result.type === 'binary' ? Math.sqrt((100 - result.base) / result.base) : result.cv;
+            if (!(cv > 0)) return null;
+            const maxPerGroup = result.visitors / 2;
+            const oneSided = plan.hypothesis !== 'two-sided';
+            return buildLookRows({
+                bounds: SequentialDesign.bounds(oneSided ? Math.min(1, 2 * plan.alpha) : plan.alpha),
+                seFinal: cv * Math.sqrt(2 / maxPerGroup),
+                maxPerGroup,
+                dailyPerGroup: result.perDay / 2,
+                margin: plan.hypothesis === 'non-inferiority' ? plan.mde / 100 : 0,
+                pFactor: oneSided ? 1 : 2
+            });
+        }
+
+        function refreshPlanSchedule(planEl, plan, result) {
+            const toggle = planEl.querySelector('.rerun-plan-schedule-toggle');
+            const box = planEl.querySelector('.rerun-plan-schedule');
+            const rows = planLookRows(planEl.dataset.selectionKey, plan, result);
+            const open = Boolean(rows) && openPlanSchedules.has(planEl.dataset.entryKey);
+            if (toggle) {
+                toggle.hidden = !rows;
+                toggle.textContent = open ? 'Hide schedule' : `${SequentialDesign.LOOKS || 5}-look schedule`;
+                toggle.setAttribute('aria-expanded', String(open));
+            }
+            if (!box) return;
+            box.hidden = !open;
+            box.innerHTML = open
+                ? renderLookScheduleTable(rows, 'Peek anytime, but act only at these looks.'
+                    + (plan.hypothesis === 'two-sided' ? ' A loss with the same p is significantly worse.' : ''))
+                : '';
+        }
+
+        // Reset, and the look schedule's open / hide, in the panel or the Export.
+        function onPowerPlanAction(e) {
+            const reset = e.target.closest('.rerun-plan-reset');
+            if (reset) {
+                resetPowerPlan(reset.closest('.rerun-plan'));
+                return true;
+            }
+            const toggle = e.target.closest('.rerun-plan-schedule-toggle');
+            if (toggle) {
+                const planEl = toggle.closest('.rerun-plan');
+                const key = planEl.dataset.entryKey;
+                if (openPlanSchedules.has(key)) openPlanSchedules.delete(key); else openPlanSchedules.add(key);
+                refreshPowerPlan(planEl);
+                return true;
+            }
+            return false;
+        }
+
+        // The meta-analysis changed (its box, or a type that drops it): the
+        // entry's plan on screen recounts. A plan still on the recommendation
+        // is recommended afresh, since pooling changes what fits.
+        function refreshEntryPowerPlan(entryKey) {
+            const planEl = document.querySelector(`#tableBody .rerun-plan[data-entry-key="${CSS.escape(entryKey)}"]`);
+            if (!planEl) return;
+            const plan = powerPlanState.get(entryKey);
+            if (plan?.recommended) {
+                powerPlanState.set(entryKey, recommendPowerPlan(planEl.dataset.selectionKey, entryKey));
+                planEl.replaceWith(buildPowerPlan(entryKey, planEl.dataset.selectionKey));
+            } else {
+                refreshPowerPlan(planEl);
+            }
+        }
+
+        // Reset to recommendation: forgets the saved plan and rebuilds the
+        // sentence from today's recommendation.
+        function resetPowerPlan(planEl) {
+            const { entryKey, selectionKey } = planEl.dataset;
+            powerPlanState.set(entryKey, recommendPowerPlan(selectionKey, entryKey));
+            updateDetail(entryKey, { powerPlan: null });
+            if (rerunEntryExists(entryKey)) saveRerunSelection();
+            planEl.replaceWith(planEl.classList.contains('rerun-export-plan')
+                ? buildExportPowerPlan(entryKey, selectionKey)
+                : buildPowerPlan(entryKey, selectionKey));
+        }
+
+        tableBody.addEventListener('click', function(e) {
+            if (!e.target.closest('.rerun-plan-sentence, .rerun-plan-outcome, .rerun-plan-schedule')) return;
+            e.stopPropagation();
+            onPowerPlanAction(e);
         });
+
+        function onPowerPlanInput(e) {
+            const planEl = e.target.closest('.rerun-plan');
+            if (!planEl || !e.target.closest('.rerun-plan-sentence')) return;
+            const plan = powerPlanStateFor(planEl.dataset.entryKey, planEl.dataset.selectionKey);
+            plan.recommended = false;
+            const reset = planEl.querySelector('.rerun-plan-reset');
+            if (reset) reset.hidden = false;
+            if (e.target.matches('.rerun-plan-method')) plan.method = e.target.value;
+            if (e.target.matches('.rerun-plan-metric')) plan.metric = e.target.value;
+            if (e.target.matches('.rerun-plan-hypothesis')) plan.hypothesis = e.target.value;
+            if (e.target.matches('.rerun-plan-mde')) plan.mde = parseFloat(e.target.value);
+            if (e.target.matches('.rerun-plan-alpha')) plan.alpha = parseFloat(e.target.value);
+            if (e.target.matches('.rerun-plan-power')) plan.power = parseFloat(e.target.value);
+            // Saved with the entry (kept with a draft until it becomes one).
+            const { recommended, ...settings } = plan;
+            updateDetail(planEl.dataset.entryKey, { powerPlan: settings });
+            if (rerunEntryExists(planEl.dataset.entryKey)) saveRerunSelection();
+            refreshPowerPlan(planEl);
+        }
+        tableBody.addEventListener('input', onPowerPlanInput);
+        tableBody.addEventListener('change', onPowerPlanInput);
 
         // Each open draft, and each entry on the Rerun tab, carries its tag row
         // and notes panel under its row. Both are rebuilt from scratch on each
@@ -6131,6 +7027,7 @@ ${rerunExportCss()}
             // the scroll; it is put back once they are rebuilt.
             const scrollBefore = window.scrollY;
             document.querySelectorAll('.rerun-note-row, .rerun-tag-row, .rerun-screenshot-row').forEach(el => el.remove());
+            document.querySelectorAll('#tableBody tr.expanded-highlight').forEach(tr => tr.classList.remove('expanded-highlight'));
 
             const colspan = tableColumnCount();
             document.querySelectorAll('#tableBody tr[data-selection-key]')
@@ -6139,6 +7036,7 @@ ${rerunExportCss()}
                     // Rows merely on the list stay collapsed; so do context rows
                     // (a parent shown only because a comparison of its is listed).
                     if (!state.instanceId && !state.drafting && !state.openEntryId) return;
+                    if (state.instanceId && collapsedEntryPanels.has(state.instanceId)) return;
                     const entryKey = state.instanceId || state.openEntryId || draftEntryKey(row.dataset.selectionKey);
 
                     const isSubRow = row.classList.contains('sub-row');
@@ -6158,9 +7056,9 @@ ${rerunExportCss()}
                     });
                     const notes = el('div', { class: 'rerun-notes-group' }, [
                         el('div', { class: 'rerun-notes-heading' }, [
-                            el('label', { class: 'rerun-type-label', htmlFor: fieldId, textContent: 'Notes' }),
+                            el('label', { class: 'rerun-panel-label', htmlFor: fieldId, textContent: 'Notes' }),
                             // See noteParagraphs().
-                            el('span', { class: 'rerun-notes-hint', textContent: 'Start a line with LABEL: to show it as a pill in Export' })
+                            el('span', { class: 'rerun-notes-hint' }, [document.createTextNode('Start a line with '), el('strong', { textContent: 'LABEL:' }), document.createTextNode(' to show it as a pill in Export')])
                         ]),
                         field
                     ]);
@@ -6169,34 +7067,43 @@ ${rerunExportCss()}
                     // The full change text: the row itself clamps it to two lines.
                     const change = item?.change;
                     const shotCount = item?.screenshots?.length || 0;
-                    const hasReference = Boolean(change || shotCount);
-                    const referenceOpen = hasReference && isReferenceOpen(entryKey, state);
-                    const screenshotRow = referenceOpen
+                    const screenshotRow = shotCount
                         ? buildRerunScreenshotRow(row.dataset.selectionKey, isSubRow)
                         : null;
 
                     // Stacked top to bottom: test type, then notes, then the
                     // panel's action -- reads like a short form rather than a
-                    // row of side-by-side controls. Below it, reference
-                    // material (the original change, then screenshots) behind
-                    // its own show/hide toggle, since it can be very tall.
+                    // row of side-by-side controls. Below them, the reference
+                    // material (the original change, then screenshots), always
+                    // shown, in the same label column.
                     const noteRow = el('tr', { class: 'rerun-note-row' + (isSubRow ? ' sub-row-note' : '') },
                         el('td', { colSpan: colspan },
                             el('div', { class: 'rerun-note-layout' }, [
-                                buildRerunTypePicker(entryKey),
-                                notes,
-                                buildRerunPanelAction(row, state),
-                                hasReference ? buildReferenceToggle(entryKey, row.dataset.selectionKey, referenceOpen, change, shotCount) : null,
-                                referenceOpen && change ? buildChangeFull(change) : null
+                                // The decisions, their labels in one flush-left
+                                // column; the reference material below a rule.
+                                el('div', { class: 'rerun-plan-card' }, [
+                                    buildDecisionRow(entryKey),
+                                    Object.assign(buildRerunTypePicker(entryKey), { hidden: decisionFor(entryKey) !== 'rerun' }),
+                                    notes,
+                                    Object.assign(buildPowerPlan(entryKey, row.dataset.selectionKey), { hidden: decisionFor(entryKey) !== 'rerun' }),
+                                    el('div', { class: 'rerun-panel-action-slot' }, [buildRerunPanelAction(row, state)].filter(Boolean))
+                                ]),
+                                change ? buildChangeFull(change) : null
                             ].filter(Boolean))));
 
-                    // Tags, then notes (which carries the Rerun button), then
-                    // screenshots (when the data source has any) last -- below
-                    // the action that would close the panel, like supporting
-                    // material rather than something to act on first.
-                    row.after(buildRerunTagRow(entryKey, isSubRow));
-                    row.nextElementSibling.after(noteRow);
+                    // Notes (which carries Save decision), then screenshots
+                    // (when the data source has any) last -- below the action
+                    // that would close the panel, like supporting material
+                    // rather than something to act on first. (Saved tags from
+                    // the old per-column "Adjust" toggles are kept in the data
+                    // and its JSON, but no longer shown.)
+                    row.after(noteRow);
                     if (screenshotRow) noteRow.after(screenshotRow);
+                    // A highlighted row keeps its amber while open, panel and all,
+                    // on every tab, the Rerun tab's entries included.
+                    if (row.classList.contains('highlighted-row') && !row.classList.contains('row-declined')) {
+                        [row, noteRow, screenshotRow].forEach(tr => tr?.classList.add('expanded-highlight'));
+                    }
                     // Size to the text it already holds, now that it is in the
                     // document and has a width to wrap against.
                     autoGrowNotesField(field);
@@ -6205,38 +7112,47 @@ ${rerunExportCss()}
         }
 
         // Each "Reruns:" tile jumps straight to its own entry on the Rerun
-        // tab, not just the first one for the experiment, and pre-checks it
-        // there -- a click from here is someone about to compound it with
-        // something else, not just browsing.
+        // tab, not just the first one for the experiment: its row at the top
+        // with its panel below, as from the Export (no flash, and nothing
+        // ticked for a compound, which turned the row blue).
         tableBody.addEventListener('click', function(e) {
             const tile = e.target.closest('.rerun-reference-tile');
             if (!tile) return;
             e.stopPropagation();
             const row = tile.closest('tr');
-            if (row) showRowOnRerunTab(row, tile.dataset.instanceId, { preselect: true });
+            if (row) showRowOnRerunTab(row, tile.dataset.instanceId, { atTop: true });
         });
 
-        // A note grows with what you type instead of scrolling inside a fixed box.
-        // Height is reset to auto first so the field can shrink again on deletion;
-        // scrollHeight then reports the height the content actually needs.
+        // A note grows with what you type instead of scrolling inside a fixed box,
+        // always keeping one empty line below the text so there's room to add
+        // more. Height is reset to auto first so the field can shrink again on
+        // deletion; scrollHeight then reports the height the content needs. A
+        // field dragged taller by its corner handle stays at least that tall.
         function autoGrowNotesField(field) {
             if (!field) return;
+            const dragged = parseFloat(field.dataset.draggedHeight) || 0;
             field.style.height = 'auto';
-            field.style.height = field.scrollHeight + 'px';
+            const line = parseFloat(getComputedStyle(field).lineHeight) || 23;
+            const height = Math.max(field.scrollHeight + line, dragged);
+            field.style.height = height + 'px';
+            field.dataset.autoHeight = height;
         }
+
+        // Remember a height set by dragging the corner handle, so typing
+        // doesn't snap the field back down.
+        tableBody.addEventListener('mouseup', function(e) {
+            const field = e.target.closest('.rerun-note-field');
+            if (!field) return;
+            // Only a real drag changes the height from what autoGrow set.
+            if (Math.abs(field.offsetHeight - (parseFloat(field.dataset.autoHeight) || 0)) > 2) {
+                field.dataset.draggedHeight = field.offsetHeight;
+                field.dataset.autoHeight = field.offsetHeight;
+            }
+        });
 
         tableBody.addEventListener('input', function(e) {
             const field = e.target.closest('.rerun-note-field');
             if (field) autoGrowNotesField(field);
-        });
-
-        // Tags toggle in place: no re-render, so the notes field keeps focus and
-        // whatever is half-typed in it.
-        tableBody.addEventListener('click', function(e) {
-            const btn = e.target.closest('.rerun-tag');
-            if (!btn) return;
-            e.stopPropagation();
-            setTagPressed(btn, toggleRerunTag(btn.dataset.entryKey, btn.dataset.tagId));
         });
 
         // The panel's Rerun / Remove button.
@@ -6244,6 +7160,9 @@ ${rerunExportCss()}
             const btn = e.target.closest('.rerun-panel-btn');
             if (!btn) return;
             e.stopPropagation();
+            if (['add-rerun', 'decline-rerun', 'undo-decline', 'undo-rerun', 'switch-to-decline'].includes(btn.dataset.action)) {
+                forgetChosenDecisions(btn.dataset.selectionKey);
+            }
             if (btn.dataset.action === 'add-rerun') addRerunFromDraft(btn.dataset.selectionKey);
             if (btn.dataset.action === 'decline-rerun') declineRerunFromDraft(btn.dataset.selectionKey);
             if (btn.dataset.action === 'undo-decline') undoDeclinedRerun(btn.dataset.selectionKey);
@@ -6261,31 +7180,70 @@ ${rerunExportCss()}
         // Choosing a type redraws only its own diagram, so the notes field beside
         // it keeps focus and anything half-typed in it.
         tableBody.addEventListener('change', function(e) {
-            const select = e.target.closest('.rerun-type-select');
-            if (!select) return;
-            setRerunType(select.dataset.entryKey, select.value);
+            const box = e.target.closest('.rerun-meta-check, .rerun-confirm-check');
+            if (!box) return;
+            const entryKey = box.dataset.entryKey;
+            const field = box.classList.contains('rerun-meta-check') ? 'metaAnalyze' : 'confirmatory';
+            updateDetail(entryKey, { [field]: box.checked || undefined });
+            afterTypeChoice(entryKey);
+            rebuildTypePicker(entryKey, `.${box.classList[0]}`);
+        });
 
-            select.classList.toggle('is-set', select.value !== DEFAULT_RERUN_TYPE);
-
-            // The row's own icon carries the chosen type's glyph now, and its
-            // tooltip names the type.
-            const row = rowForEntryKey(select.dataset.entryKey);
-            if (row) {
-                applyRerunButtonState(row, rowRerunState(row));
-                applyRerunButtonTip(row, rowRerunState(row));
+        // A decision chosen. Leaving Rerun remembers the design (rerunDesign),
+        // so coming back restores it.
+        tableBody.addEventListener('click', function(e) {
+            const btn = e.target.closest('.rerun-decision-btn');
+            if (!btn) return;
+            const { entryKey, decision } = btn.dataset;
+            const current = decisionFor(entryKey);
+            if (decision === current) return;
+            const selectionKey = selectionKeyForEntry(entryKey);
+            if (decision === 'decline') {
+                chosenDecision.set(entryKey, 'decline');
+                refreshDecisionPanel(entryKey, decision);
+                return;
             }
+            // Away from Don't rerun: a saved one stays until Save decision
+            // replaces it; an unsaved choice is simply dropped.
+            if (String(entryKey).startsWith('draft:') && isDeclined(selectionKey)) chosenDecision.set(entryKey, 'type');
+            else chosenDecision.delete(entryKey);
+            if (decisionFor(entryKey) === decision) { refreshDecisionPanel(entryKey, decision); return; }
+            if (decision === 'rerun') {
+                const design = detailFor(entryKey).rerunDesign || DEFAULT_RERUN_TYPE;
+                updateDetail(entryKey, { rerunDesign: undefined });
+                setRerunType(entryKey, design);
+            } else {
+                if (current === 'rerun') {
+                    const design = rerunTypeFor(entryKey);
+                    updateDetail(entryKey, { rerunDesign: design !== DEFAULT_RERUN_TYPE ? design : undefined });
+                }
+                setRerunType(entryKey, decision);
+            }
+            afterTypeChoice(entryKey);
+            refreshDecisionPanel(entryKey, decision);
+        });
 
-            const picker = select.closest('.rerun-type-picker');
-            if (!picker) return;
-            const type = RERUN_TYPE_BY_ID.get(select.value);
-
-            const description = picker.querySelector('.rerun-type-description');
-            if (description) description.textContent = type ? type.description : '';
-
-            const preview = picker.querySelector('.rerun-type-preview');
-            if (!preview) return;
-            preview.innerHTML = '';
-            if (type) preview.appendChild(buildVariantDiagram(type));
+        // A test design tile chosen: saved, then the picker is rebuilt in
+        // place (tiles, description, boxes), the plan recounts and the row's
+        // own icon takes the design's glyph.
+        tableBody.addEventListener('click', function(e) {
+            const changeBtn = e.target.closest('.rerun-type-change');
+            if (changeBtn) {
+                expandedTypePickers.add(changeBtn.dataset.entryKey);
+                rebuildTypePicker(changeBtn.dataset.entryKey, '.rerun-type-tile.is-selected');
+                return;
+            }
+            const tileBtn = e.target.closest('.rerun-type-tile');
+            if (!tileBtn) return;
+            const { entryKey, typeId } = tileBtn.dataset;
+            const wasExpanded = expandedTypePickers.delete(entryKey);
+            if (typeId === rerunTypeFor(entryKey)) {
+                if (wasExpanded) rebuildTypePicker(entryKey, '.rerun-type-change');
+                return;
+            }
+            setRerunType(entryKey, typeId);
+            afterTypeChoice(entryKey);
+            rebuildTypePicker(entryKey, `.rerun-type-tile[data-type-id="${typeId}"]`);
         });
 
         tableBody.addEventListener('focusout', function(e) {
@@ -6686,12 +7644,45 @@ ${rerunExportCss()}
             const vh = window.innerHeight || document.documentElement.clientHeight;
             const fullyVisible = rect.top >= 0 && rect.bottom <= vh;
             if (!fullyVisible) {
+                // The smooth scroll passes other highlights: the scroll
+                // tracking below waits until it has landed.
+                highlightScrollPausedUntil = Date.now() + 900;
                 row.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             // Brief pulse so the target row is easy to spot
             pulseHighlightFocus(row);
             document.getElementById('highlightCount').textContent = `${highlightNavIndex + 1} / ${rows.length}`;
         }
+
+        // The counter follows the page as it scrolls: the highlighted row at
+        // the middle of the screen, else the last one scrolled past (else the
+        // first). It becomes the arrows' starting point too, so ▼ goes to the
+        // next one below what's on screen. No pulse: only arrow jumps flash.
+        let highlightScrollPausedUntil = 0;
+        let highlightScrollFrame = 0;
+        function trackHighlightOnScroll() {
+            highlightScrollFrame = 0;
+            if (Date.now() < highlightScrollPausedUntil) return;
+            if (!document.getElementById('highlightNav').classList.contains('visible')) return;
+            if (document.body.classList.contains('rerun-export-active')) return;
+            const rows = getHighlightedRows();
+            if (!rows.length) return;
+            const middle = (window.innerHeight || document.documentElement.clientHeight) / 2;
+            let index = 0;
+            for (let i = 0; i < rows.length; i++) {
+                const rect = rows[i].getBoundingClientRect();
+                if (!rect.height) continue;
+                if (rect.top <= middle) index = i;
+                else break;
+            }
+            if (index === highlightNavIndex && highlightReferenceRow === rows[index]) return;
+            highlightNavIndex = index;
+            highlightReferenceRow = rows[index];
+            document.getElementById('highlightCount').textContent = `${index + 1} / ${rows.length}`;
+        }
+        window.addEventListener('scroll', () => {
+            if (!highlightScrollFrame) highlightScrollFrame = requestAnimationFrame(trackHighlightOnScroll);
+        }, { passive: true });
 
         document.getElementById('highlightPrev').addEventListener('click', () => jumpToHighlight(-1));
         document.getElementById('highlightNext').addEventListener('click', () => jumpToHighlight(1));
@@ -6712,11 +7703,17 @@ ${rerunExportCss()}
             return el;
         }
 
-        // A click on the row itself, or anywhere in its expanded panel below
-        // it, toggles its rerun draft -- the same as the rerun button. Opening
-        // a draft commits nothing, so a stray click costs nothing. A click
-        // that ends a text selection (copying an ID, say) is left alone.
+        // A click on the row itself toggles its rerun draft -- the same as the
+        // rerun button. A click inside its open panel (the tag, notes or
+        // screenshot rows below it) never does: closing the panel on a stray
+        // click there lost people's place mid-edit. A click that ends a text
+        // selection (copying an ID, say) is left alone.
+        function isPanelRow(tr) {
+            return Boolean(tr && ['rerun-tag-row', 'rerun-note-row', 'rerun-screenshot-row'].some(cls => tr.classList.contains(cls)));
+        }
+
         function rowClickTogglesDraft(e) {
+            if (isPanelRow(e.target.closest('tr'))) return null;
             const row = ownerRowFor(e.target.closest('tr'));
             if (!row || !row.classList.contains('row-draftable')) return null;
             if (e.target.closest('a, button, input, select, textarea, label, [role="link"], .row-action-menu, .rerun-screenshot-thumb')) return null;
@@ -6727,12 +7724,14 @@ ${rerunExportCss()}
         // On the Rerun tab, the row body is otherwise unclaimed (unlike a
         // scenario tab, where it opens the draft panel instead -- the two
         // never overlap, since a row is only ever draftable on one or the
-        // other). A click there (or anywhere in its expanded panel below it)
-        // toggles the row's own compound-select checkbox, the same as
-        // clicking the small checkbox directly, so selecting rows to compound
-        // doesn't require hitting that one small target.
+        // other). A click there toggles the row's own compound-select
+        // checkbox, the same as clicking the small checkbox directly, so
+        // selecting rows to compound doesn't require hitting that one small
+        // target. A click inside its expanded panel doesn't (see
+        // rowClickTogglesDraft).
         function rowClickTogglesCompound(e) {
             if (getActiveTabType() !== 'rerun') return null;
+            if (isPanelRow(e.target.closest('tr'))) return null;
             const row = ownerRowFor(e.target.closest('tr'));
             if (!row || !row.dataset.instanceId) return null;
             if (e.target.closest('a, button, input, select, textarea, label, [role="link"], .row-action-menu, .rerun-screenshot-thumb')) return null;
@@ -6773,8 +7772,7 @@ ${rerunExportCss()}
         const SUMMARY_FIELDS = [
             'sensitivityThresholds', 'successRateValue',
             'fprValue', 'successCountValue', 'medianEffectValue', 'medianMdeAt80Value',
-            'fprCountValue', 'medianEffectCountValue', 'medianMdeCountValue', 'missRateValue', 'missRateCountValue',
-            'shippedUnbackedValue', 'shippedUnbackedCountValue'
+            'fprCountValue', 'medianEffectCountValue', 'medianMdeCountValue', 'missRateValue', 'missRateCountValue'
         ];
 
         // Writes one summary figure and its colour band. `bands` is read in order
@@ -7007,12 +8005,11 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
             const estimatedCount = experiments.filter(e => e.pvalueEstimated).length;
             const sequentialCount = experiments.filter(e => e.sequentialLens).length;
             const approxReasons = [];
-            if (sequentialCount) approxReasons.push(method === 'sequential'
-                ? 'under sequential (mSPRT), the always-valid test keeps false wins at or below α however often it’s checked, so α is used as an upper bound and the figure leans conservative'
-                : method === 'group'
-                ? 'under group sequential, false wins stay at or below α (its futility stop is non-binding), so α is used as an upper bound and the figure leans conservative'
-                : `${sequentialCount} test${sequentialCount === 1 ? '' : 's'} read as sequential (by design, or with no method recorded), where α is only an upper bound on false wins`);
-            if (estimatedCount) approxReasons.push(`${estimatedCount} p-value${estimatedCount === 1 ? '' : 's'} estimated because the platform reported none`);
+            // Short on purpose: the tooltip says what's assumed, not the theory.
+            if (sequentialCount) approxReasons.push(method === 'sequential' || method === 'group'
+                ? `${method === 'group' ? 'group sequential' : 'mSPRT'} (α is an upper bound)`
+                : `${sequentialCount} sequential test${sequentialCount === 1 ? '' : 's'} (α is an upper bound)`);
+            if (estimatedCount) approxReasons.push(`${estimatedCount} estimated p-value${estimatedCount === 1 ? '' : 's'}`);
             const approximate = approxReasons.length > 0;
             const ASSUMED_POWER = 0.8;
             const overallSuccessCount = winTests.filter(isSuccess).length;
@@ -7024,10 +8021,10 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
             // formula's π passes 100% and FPR reads 0.
             const meanPowerAtMde = misses.length ? 1 - misses.reduce((a, b) => a + b, 0) / misses.length : null;
             if (fprPanel) {
-                const tip = ['A lower bound: Kohavi & Chen’s False Positive Risk, assuming every test had 80% power. With less power, more of the wins are false, so the real risk is higher.'];
-                if (medianMdeAt80 !== null) tip.push(`These tests’ median MDE is ${medianMdeAt80 >= MDE_SEARCH_MAX ? `over ${MDE_SEARCH_MAX}%` : formatMde(medianMdeAt80)}, so at a ${selectedMde}% effect their average power is ${Math.round((meanPowerAtMde ?? 0) * 100)}%, not 80%.`);
-                if (meanPowerAtMde !== null && overallSuccessCount && winRate > meanPowerAtMde) tip.push(`${Math.round(winRate * 100)}% of tests won, more than that power could produce: a sign of flukes, lenient p-values (peeking, Bayesian), or effects much larger than ${selectedMde}%.`);
-                if (approximate) tip.push(`Also approximate: ${approxReasons.join('; ')}.`);
+                const tip = [meanPowerAtMde !== null
+                    ? `A floor: assumes 80% power, but at a ${selectedMde}% effect these tests average ${Math.round(meanPowerAtMde * 100)}%, so more of their wins are false.`
+                    : 'A floor: assumes 80% power; with less, more of the wins are false.'];
+                if (approximate) tip.push(`Approximate: ${approxReasons.join(', ')}.`);
                 fprPanel.dataset.tip = tip.join('\n\n');
             }
             const alphaPos = ALPHA / 2;
@@ -7045,40 +8042,18 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
                 });
             }
 
-            // Ad-hoc Ships: what the team actually did. FPR above
-            // assumes only significant wins ship; many teams ship whatever is
-            // ahead. This counts shipped tests whose primary result wasn't
-            // significant on its own hypothesis (same rule as Stat-Sig Rate,
-            // under the current Method and Alpha). A plain count, no model.
-            // Hidden when no test records a ship decision.
-            const shipped = experiments.filter(exp => exp.decision === 'Shipped');
-            const isSignificant = exp => exp.hypothesis === 'non-inferiority'
-                ? exp.pvalue != null && exp.pvalue < ALPHA
-                : isSuccess(exp);
-            const unbacked = shipped.filter(exp => !isSignificant(exp));
-            const shipPanel = document.getElementById('shippedUnbackedPanel');
-            const showShip = shipped.length > 0;
-            shipPanel.style.display = showShip ? '' : 'none';
-            document.getElementById('shippedUnbackedDivider').style.display = showShip ? '' : 'none';
-            if (showShip) {
-                const pct = Math.round(100 * unbacked.length / shipped.length);
-                writeSummaryStat('shippedUnbackedValue', pct + '%', {
-                    bands: [[pct > 50, 'metric-danger'], [pct > 20, 'metric-warning'], [true, 'metric-good']]
-                });
-                writeSummaryStat('shippedUnbackedCountValue', `${unbacked.length} of ${shipped.length} shipped`, { className: COUNT_CLASS });
-                const behind = unbacked.filter(exp => Number(exp.primaryMetric) <= 0).length;
-                shipPanel.dataset.tip = `Shipped tests whose primary result wasn’t significant (p ≥ ${ALPHA}, or for a non-inferiority test, not shown to be no worse), under the current Method.`
-                    + (behind ? ` ${behind} of them were behind control.` : '')
-                    + '\n\nFalse Positive Risk assumes only significant wins ship. When many tests ship without that, the real share of false wins is higher than it shows.';
-            }
-
             // 4. Median Impact: the primary effect across every test with one
             // (`experiments` already holds only those).
             const medianEffect = median(experiments.map(exp => Number(exp.primaryMetric)));
             writeSummaryStat('medianEffectValue', (medianEffect > 0 ? '+' : '') + medianEffect.toFixed(1) + '%', {
                 bands: [[medianEffect > 0, 'metric-good'], [medianEffect < 0, 'metric-danger']]
             });
-            writeSummaryStat('medianEffectCountValue', ofTests(total), { className: COUNT_CLASS });
+            // Its size either way (median |effect|): signed effects cancel, while
+            // the MDE beside it is a size, so this is the like-for-like figure.
+            const medianSize = median(experiments.map(exp => Math.abs(Number(exp.primaryMetric))));
+            writeSummaryStat('medianEffectCountValue', `${ofTests(total)} · size ±${medianSize.toFixed(1)}%`, { className: COUNT_CLASS });
+            document.getElementById('medianEffectPanel').dataset.tip =
+                `Winners and losers cancel in the median (${(medianEffect > 0 ? '+' : '') + medianEffect.toFixed(1)}%). Ignoring direction, the typical effect is ±${medianSize.toFixed(1)}%: compare it with Median MDE, the change these tests could reliably detect.`;
         }
 
         // ---- Editable tab parameter panel ----
@@ -7233,7 +8208,7 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
         updateSummaryBar();
 
         // Restore whichever tab was last active, if it differs from the
-        // "Almost Significant" default just initialized above -- reuses the
+        // "Almost Stat-Sig" default just initialized above -- reuses the
         // tab's own click handler (icons, highlighting, params panel, counts)
         // rather than duplicating that setup here.
         const savedTab = readStored(ACTIVE_TAB_KEY);

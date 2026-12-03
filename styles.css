@@ -1,6 +1,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Mulish:wght@400;500;600;700;800;900&display=swap');
 
 :root {
+    /* The rerun panel's content column (right of its 136px labels): one
+       right edge for the notes, the plan, the original change and the
+       screenshots. Room for the power plan's sentence on one line. */
+    --panel-content-max: 1360px;
     --surface: #ffffff;
     --surface-page: #f2f4f7;
     --surface-soft: #f9f9f9;
@@ -161,7 +165,8 @@ h1 {
 .tab-param-select:focus,
 .power-method-select:focus {
     outline: none;
-    border-color: var(--accent);
+    /* Dark, like the notes field: blue is for links and decided states. */
+    border-color: var(--text-strong);
 }
 
 /* Positions the method note under the dropdown without taking up layout
@@ -319,7 +324,7 @@ h1 {
     max-width: 100%;
     /* Enough of a gap to read as separate tabs, short of a wide seam between
        each one's hover/active fill, or of squeezing a longer label like
-       "Almost Significant" onto two lines. */
+       "Too Good To Be False" onto two lines. */
     gap: 3px;
 }
 
@@ -514,42 +519,53 @@ h1 {
     font-weight: 700;
     line-height: 1;
     border-radius: 999px;
+    /* A 2px ring; each badge sets its colour (amber, or grey) below. */
+    border: 2px solid var(--surface);
 }
 
 .tab-count-badge {
-    top: -4px;
+    top: -6px;
     /* Sit fully outside the 40px icon so the artwork underneath stays readable;
-       .tabs-container keeps enough gap between tabs to absorb the overhang. */
-    right: -18px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 4px;
-    /* Same #fff3cd as the highlighted rows these counts describe. */
+       .tabs-container keeps enough gap between tabs to absorb the overhang.
+       Anchored by its left edge, so a longer count grows away from the icon. */
+    left: calc(100% + 1px);
+    /* 2px larger for the ring, so the fill stays 22px. */
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    /* Same #fff3cd as the highlighted rows these counts describe, edged in a
+       deeper amber (not the white ring) so it holds on the pale tab bar. */
     background-color: var(--highlight-bg);
-    color: var(--highlight-text);
-    font-size: 11px;
+    border-color: #e6c35c;
+    color: var(--text-strong);
+    font-size: 13px;
+    font-weight: 800;
 }
 
 /* The Don't Rerun tab counts a list of decisions, not rule matches: grey. */
 .declined-count-badge {
     background-color: var(--surface-soft);
+    border-color: #c9c9c9;
     color: var(--text-subtle);
 }
 
-/* Scaled against the Rerun tab's larger 62px icon, so it reads at the same
-   visual weight as the 18px badges on the 40px scenario icons. */
+/* A step larger than the scenario badges (26px, 14px number): on the
+   Rerun tab's larger 62px tile, the same size read smaller. */
 .rerun-count-badge {
-    top: -7px;
-    right: -7px;
-    min-width: 24px;
-    height: 24px;
+    top: -8px;
+    /* Left-anchored, so a longer count grows outward, not over the icon. */
+    left: calc(100% - 18px);
+    min-width: 26px;
+    height: 26px;
     padding: 0 6px;
     /* Same amber as every scenario tab's count badge, for one consistent
-       "this many" treatment across all the tabs rather than a one-off blue. */
+       "this many" treatment across all the tabs rather than a one-off blue,
+       with the same deeper amber edge and dark number. */
     background-color: var(--highlight-bg);
-    color: var(--highlight-text);
-    font-size: 13px;
-    border: 2px solid var(--surface);
+    border-color: #e6c35c;
+    color: var(--text-strong);
+    font-size: 14px;
+    font-weight: 800;
 }
 
 /* A pop when an entry is added, since adding doesn't leave the current tab. */
@@ -597,7 +613,8 @@ h1 {
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 6px;
-    padding: 10px 20px;
+    /* Room around the inputs, so the line breathes like the summary bar. */
+    padding: 16px 20px;
     font-size: 13px;
     color: var(--text-body);
 }
@@ -755,6 +772,9 @@ th.sortable.grouped-asc,
 th.sortable.grouped-desc {
     color: var(--text-strong);
     border-bottom: 2px solid var(--text-strong);
+    /* 4px in all, the extra 2px drawn upward inside the cell, so the header
+       keeps its height and the rule lines up with its neighbours'. */
+    box-shadow: inset 0 -2px 0 var(--text-strong);
 }
 
 th.sortable.asc::after {
@@ -796,6 +816,19 @@ tbody tr {
    structure is legible without competing with the data. */
 tbody tr:not(:first-child):not(.sub-row):not(.rerun-note-row):not(.rerun-tag-row):not(.rerun-screenshot-row) {
     border-top: 1px solid var(--row-divider);
+}
+
+/* Highlighted (amber) rows are set apart by a white gap instead of the thin
+   rule, so a run of them reads as separate cards. One more :not() than the
+   rule above, so it wins. */
+tbody tr.highlighted-row:not(:first-child):not(.sub-row):not(.rerun-note-row):not(.rerun-tag-row):not(.rerun-screenshot-row) {
+    border-top: 16px solid var(--surface);
+}
+
+/* The same gap after the last amber row (or its open panel), so a run of
+   them ends as clearly as it starts. */
+tbody tr:is(.highlighted-row, .expanded-highlight) + tr:not(.highlighted-row):not(.expanded-highlight):not(.sub-row):not(.rerun-note-row):not(.rerun-tag-row):not(.rerun-screenshot-row) {
+    border-top: 16px solid var(--surface);
 }
 
 /* The tag row and note field belong to the row above them, so nothing may draw
@@ -1026,16 +1059,6 @@ tr.row-flash {
     white-space: nowrap;
 }
 
-/* Run length on the rate line when it was short: amber under 7 days (no
-   full weekly cycle), plain under 14. */
-.sample-run-short {
-    color: #e0a800;
-    font-weight: 700;
-}
-
-.sample-run-brief {
-    color: var(--text-subtle);
-}
 
 .launch-date {
     font-size: 12px;
@@ -1043,12 +1066,44 @@ tr.row-flash {
     white-space: nowrap;
 }
 
-/* How long the test ran, under its start date. */
+/* Each arm's events out of its visitors, under the metric: the same small
+   type as the sample size's per-day rate. */
+.metric-counts {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-subtle);
+    white-space: nowrap;
+}
+
+/* The test arm's line takes the effect's colour; control stays grey. */
+.metric-counts-test.is-up {
+    color: var(--success);
+}
+
+.metric-counts-test.is-down {
+    color: var(--danger);
+}
+
+/* How long the test ran, under its start date. When it was short: amber
+   under 7 days (no full weekly cycle), full strength under 14 (see shortRun). */
 .run-days {
     display: block;
     font-size: 11px;
     color: var(--text-subtle);
     opacity: 0.8;
+}
+
+.run-days.sample-run-short {
+    color: #e0a800;
+    font-weight: 700;
+    opacity: 1;
+}
+
+.run-days.sample-run-brief {
+    opacity: 1;
 }
 
 /* Decision: whether the experiment shipped, as reported by the platform. A
@@ -1111,6 +1166,12 @@ td.col-decision {
     line-height: 1.4;
     color: var(--text-muted);
     margin: 2px 0;
+}
+
+/* While the row's panel is open, the panel shows the change in full
+   (Original change), so the row's clamped copy steps aside. */
+tr:has(+ tr.rerun-note-row) .change-text {
+    display: none;
 }
 
 /* Right-aligned, so the left padding is only slack: kept small so a full
@@ -1697,6 +1758,19 @@ th.col-method {
     color: var(--text-subtle);
 }
 
+/* The test's arms under its method ("A/B", "A/B/C", "5 ARMS"): a small
+   outlined tag, darker than the method label so a bigger test stands out. */
+.test-arms {
+    padding: 1px 5px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
 .metric-container {
     display: flex;
     flex-direction: column;
@@ -1746,8 +1820,8 @@ th.col-secondary {
    whose own signal fired (positive effect, low p-value, directionally-consistent
    secondary, significant secondary p). Drawn on a positioned pseudo-element inset
    from the cell edges, so it reads as a contained chip on the value and never
-   shifts the numbers. Cool slate reads cleanly against the amber row without
-   competing with the green/red/black values on top. */
+   shifts the numbers. A white lift: the cell reads as lit up on the amber row
+   (a dark tint muddied it) without competing with the values on top. */
 td.signal-on {
     position: relative;
 }
@@ -1757,7 +1831,7 @@ td.signal-on::before {
     position: absolute;
     inset: 8px 6px;
     border-radius: 6px;
-    background-color: rgba(120, 100, 78, 0.06);
+    background-color: rgba(255, 255, 255, 0.55);
     pointer-events: none;
     z-index: 0;
 }
@@ -1866,6 +1940,16 @@ tr.highlighted-row.compound-selected {
     background-color: var(--hover-blue);
 }
 
+/* ...except an open highlighted row: it keeps its amber, and so does its
+   panel below (set in syncRerunNoteRows). A row ticked for a compound stays
+   blue, so the ticked ones still stand out. */
+tr.highlighted-row.checkbox-selected.expanded-highlight:not(.compound-selected),
+tbody tr.rerun-note-row.expanded-highlight > td,
+tbody tr.rerun-note-row.expanded-highlight:hover > td,
+.rerun-screenshot-row.expanded-highlight > td {
+    background-color: var(--highlight-bg);
+}
+
 /* Floating indicator to jump between highlighted rows (single-arrow sort only).
    Reuses --highlight-bg so it visually matches the highlighted rows. */
 .highlight-nav {
@@ -1941,8 +2025,10 @@ tr.highlighted-row:hover {
 /* Divides a comparison from the row above inside the same family, so it stays
    lighter than the between-family rule while still being visible. */
 tr.sub-row td {
-    padding-top: 6px;
-    padding-bottom: 6px;
+    /* Room inside a signal chip (inset 8px from the cell): at less, the
+       value ran to the chip's edge. */
+    padding-top: 14px;
+    padding-bottom: 14px;
     border: 0;
     border-top: 1px solid var(--row-divider-soft);
 }
@@ -2056,7 +2142,7 @@ tr.sub-row.highlighted-row .sub-row-name {
 }
 
 .form-input:focus {
-    box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
 }
 
 .form-input[type="password"] {
@@ -2258,192 +2344,485 @@ tr.sub-row.highlighted-row .sub-row-name {
 }
 
 /* The notes field carried by every row on the rerun list, on any tab. */
-/* Tag row: real table cells, so each group sits under the column it acts on --
-   Change under Change, Power under Power, Trigger under Trigger. Toggles are
-   dark blue when on, grey when off, and several can be on at once. */
-.rerun-tag-row > td {
-    /* Tight at the top so the pills hug the data row above them; bottom
-       padding separates them from the notes field below, which sits flush to
-       the top of its own row. Top-aligned rather than the default baseline: a
-       toggled pill's checkmark can shift its own text baseline even at a
-       fixed height, which was inflating the row via cross-cell baseline
-       alignment rather than any pill actually growing. */
-    padding: 2px 8px 10px;
-    background-color: var(--hover-blue);
-    border: 0;
-    vertical-align: top;
-}
-
-.rerun-tag-cell {
-    white-space: nowrap;
-}
-
-/* Metric values are right-aligned, so their toggle sits flush right under
-   them, on the same 12px right edge as the value. */
-.rerun-tag-row > td.col-metric {
-    text-align: right;
-    padding-right: 12px;
-}
-
-.rerun-tag-cell .rerun-tag + .rerun-tag {
-    margin-left: 4px;
-}
-
-/* Line up with the indented comparison row above. */
-.rerun-tag-row.sub-row-tags > td:first-child {
-    padding-left: 24px;
-}
-
-.rerun-tag {
-    display: inline-flex;
-    align-items: center;
-    /* On the button itself, not just its <td>: a table row's height is driven
-       by each inline-level child's own baseline before the cell's own
-       vertical-align repositions it, so toggling the checkmark (which shifts
-       the button's text baseline even at a fixed height) could inflate the
-       row unless the button opts out of baseline alignment directly. */
-    vertical-align: middle;
-    /* Fixed rather than padding + line-height: a toggled child (the checkmark)
-       must never be able to grow this box, in any browser. */
-    height: 22px;
-    box-sizing: border-box;
-    gap: 6px;
-    padding: 0 8px;
-    font-family: inherit;
-    font-size: 11.5px;
-    line-height: 1;
-    font-weight: 500;
-    color: var(--accent);
-    background-color: var(--field-tint);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background-color 0.1s, border-color 0.1s, color 0.1s;
-}
-
-.rerun-tag:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-}
-
-/* A checkmark, shown only once the tag is selected -- blue stays reserved for
-   clickable affordances, so "on" reads as a mark rather than a fill. Sized
-   under the pill's own line height so it can't grow the pill. */
-.rerun-tag-icon {
-    display: none;
-    width: 9px;
-    height: 9px;
-    flex: 0 0 9px;
-    align-items: center;
-    justify-content: center;
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 9px;
-    color: #fff;
-}
-
-.rerun-tag-icon::before {
-    content: '\2713';
-}
-
-/* Selected tag: a dark fill with a white checkmark, so it reads clearly
-   against the unselected pills without borrowing the blue used for clickable
-   buttons. */
-.rerun-tag.is-selected {
-    color: #fff;
-    background-color: var(--text-strong);
-    border-color: var(--text-strong);
-}
-
-.rerun-tag.is-selected:hover {
-    background-color: #000;
-    border-color: #000;
-}
-
-.rerun-tag.is-selected .rerun-tag-icon {
-    display: inline-flex;
-}
-
-.rerun-tag:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-}
-
 /* Stacked top to bottom: test type, notes, then the panel's action -- a short
    form rather than a row of side-by-side controls. */
 .rerun-note-layout {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 16px;
     /* Indented to clear the row icon, so it lines up under the name. Bottom
        margin is this block's only separation from the next row (the <td> itself
        has none), so it needs more room than the gap between its own fields. */
-    margin: 0 16px 24px 52px;
+    margin: 8px 16px 24px 52px;  /* the card's rule and padding clear the row */
 }
 
-/* Show/hide link for the reference section under the panel's action. A text
-   link rather than a button: it reveals material, it doesn't act on the entry. */
-.rerun-reference-toggle {
-    margin-top: 8px;
+/* The panel's decisions (type, notes, power plan, Rerun buttons) on the row's
+   own fill, each section's label in one flush-left column (--panel-label-w)
+   and its content lined up to the right of it. */
+.rerun-plan-card {
+    --panel-label-w: 136px;
+    display: flex;
+    flex-direction: column;
+    /* One rhythm between the sections. */
+    gap: 26px;
+    align-self: stretch;
+    /* Space alone sets the panel off from the test's row: the shared fill
+       groups them, and the panel's labels read differently from the row. */
+    padding-top: 40px;
+}
+
+.rerun-plan-card > .rerun-decision,
+.rerun-plan-card > .rerun-type-picker,
+.rerun-plan-card > .rerun-notes-group,
+.rerun-plan-card > .rerun-plan {
+    display: grid;
+    grid-template-columns: var(--panel-label-w) minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 8px;
+    align-items: start;
+    margin: 0;
+}
+
+.rerun-plan-card > * > .rerun-panel-label,
+.rerun-plan-card > .rerun-notes-group > .rerun-notes-heading > .rerun-panel-label {
+    grid-column: 1;
+}
+
+.rerun-plan-card > * > :not(.rerun-panel-label):not(.rerun-notes-heading) {
+    grid-column: 2;
+    justify-self: start;
+}
+
+/* The panel's section labels (Test type, Notes, Power plan, Original change):
+   larger and darker than the small grey captions elsewhere. */
+.rerun-note-layout .rerun-panel-label {
+    font-size: 14px;
+    color: #2c2c2c;
+}
+
+/* A long label ("Recommended plan") wraps inside its column. */
+.rerun-plan-card .rerun-panel-label {
+    white-space: normal;
+    padding-right: 12px;
+    line-height: 1.4;
+}
+
+.rerun-plan-keep {
+    display: inline-flex;
+    align-items: center;
+    /* The sentence's own spacing between words and fields. */
+    gap: 8px;
+    white-space: nowrap;
+}
+
+/* Test type and the power plan hidden for a decision that needs no run. */
+.rerun-plan-card > [hidden] {
+    display: none;
+}
+
+/* Labels sit on the middle of their first line of controls, even when the
+   line wraps (the plan's sentence, with a mean metric's longer base): pinned
+   to the top, padded by half the control's height less half the label's
+   (34px decision buttons, 32px plan fields, a 19.6px label line). Test type
+   at the top of its tiles, level with their first row's diagrams. */
+.rerun-plan-card > .rerun-decision > .rerun-panel-label,
+.rerun-plan-card > .rerun-plan > .rerun-panel-label {
+    grid-row: 1;
+    align-self: start;
+}
+
+.rerun-plan-card > .rerun-decision > .rerun-panel-label {
+    padding-top: 7px;
+}
+
+.rerun-plan-card > .rerun-plan > .rerun-panel-label {
+    padding-top: 6px;
+}
+
+.rerun-plan-card > .rerun-type-picker > .rerun-panel-label {
+    grid-row: 1;
+    align-self: start;
+    padding-top: 12px;
+}
+
+/* Notes: its heading splits, the label into the column, the hint under the field. */
+.rerun-plan-card > .rerun-notes-group > .rerun-notes-heading {
+    display: contents;
+}
+
+.rerun-plan-card > .rerun-notes-group > .rerun-notes-heading > .rerun-notes-hint {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: -2px;
+    /* Only while writing: kept in the layout (nothing jumps), shown on focus. */
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.rerun-plan-card > .rerun-notes-group:focus-within > .rerun-notes-heading > .rerun-notes-hint {
+    visibility: visible;
+    opacity: 1;
+}
+
+.rerun-plan-card > .rerun-notes-group > .rerun-note-field {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: stretch;
+    max-width: var(--panel-content-max);
+}
+
+/* Every section ends at the same right edge (the plan's sentence wraps
+   there rather than running past it). */
+.rerun-plan-card > * {
+    max-width: calc(136px + var(--panel-content-max));
+}
+
+/* Level with the field's first line of text. */
+.rerun-plan-card > .rerun-notes-group > .rerun-panel-label,
+.rerun-plan-card > .rerun-notes-group > .rerun-notes-heading > .rerun-panel-label {
+    grid-row: 1;
+    padding-top: 14px;
+}
+
+/* The Rerun buttons line up with the content, not the labels. */
+.rerun-plan-card > :not(.rerun-decision):not(.rerun-type-picker):not(.rerun-notes-group):not(.rerun-plan) {
+    margin-left: var(--panel-label-w);
+    margin-top: 2px;
+}
+
+
+/* The original change follows the decisions as one more labelled section,
+   at the card's own section spacing (16px layout gap + 26px card gap). */
+.rerun-plan-card + .rerun-change-full {
+    margin-top: 10px;
+}
+
+/* Power recommendation under a rerun panel's Notes: the label on its own line,
+   then one editable sentence (the tab rule line's inputs: .tab-param-select /
+   .tab-param-input), then the method's hint. */
+.rerun-plan {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    /* Set apart from the notes above and the Rerun buttons below. */
+    margin: 4px 0 8px;
+}
+
+.rerun-plan-sentence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    font-size: 15px;
+    color: var(--text-strong);
+}
+
+.rerun-plan-outcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 15px;
+    color: var(--text-strong);
+}
+
+.rerun-plan-sentence .tab-param-text {
+    white-space: nowrap;
+}
+
+/* Regular weight here: the plan's fields are many, and bold made the
+   sentence heavy (the tab rule line keeps its bold values). */
+.rerun-plan-sentence .tab-param-select,
+.rerun-plan-sentence .tab-param-input {
+    font-weight: 400;
+}
+
+.rerun-plan-metric {
+    max-width: 320px;
+}
+
+/* The number fields as narrow as the header's MDE and Alpha (.mde-input). */
+.rerun-plan-sentence .tab-param-input {
+    width: 42px;
+    padding: 8px 4px;
+}
+
+/* The run time and sample as a pill, the p-value pills' shape in dark grey. */
+.rerun-plan-result,
+.rerun-plan-ship {
+    background-color: var(--text-strong);
+    color: var(--surface);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rerun-plan-result {
+    /* Flex, so the smaller detail centres on the headline, not its baseline. */
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 17px;
+}
+
+/* The ship rule, right after the run time: the same black and headline
+   size, the two answers a plan gives (how long, and what to do then). */
+.rerun-plan-ship {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 16px;
+}
+
+/* The run time is the answer: larger, with its days and visitors as detail. */
+.rerun-plan-head {
+    font-size: 21px;
+    line-height: 26px;
+}
+
+.rerun-plan-detail {
+    margin-left: 8px;
+    /* Optical: centred exactly, the smaller text reads a touch high. */
+    position: relative;
+    top: 1px;
+    font-size: 15px;
+    font-weight: 400;
+    color: #d6d6d6;
+}
+
+/* The plan's error rates beside the pill, as the summary bar reads them. */
+/* Stretched to the dark pill's height (the tallest thing on the line). */
+.rerun-plan-risks {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-self: stretch;
+    /* 2px between all three: the outcome line's 10px gap, less 8px. */
+    gap: 2px;
+    margin-left: -8px;
+}
+
+/* Pill and rates read as one segmented bar: rounded only at its two ends. */
+.rerun-plan-result:has(+ .rerun-plan-risks:not(:empty)) {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.rerun-plan-risk {
+    border-radius: 0;
+}
+
+.rerun-plan-risk:last-child {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+.rerun-plan-risk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    /* Dark grey, a step lighter than the black duration pill beside it. */
+    background-color: #3d3d3d;
+    color: #d6d6d6;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Only the value carries the band: green -> orange -> red (planRisks),
+   in lighter shades that read on the dark fill. */
+.rerun-plan-risk-value {
+    font-weight: 800;
+    color: #fff;
+}
+
+.rerun-plan-risk.is-good .rerun-plan-risk-value {
+    color: #7ee29a;
+}
+
+.rerun-plan-risk.is-warning .rerun-plan-risk-value {
+    color: #ffd24d;
+}
+
+.rerun-plan-risk.is-danger .rerun-plan-risk-value {
+    color: #ff8a94;
+}
+
+/* Breaks the outcome line after the pill. */
+.rerun-plan-break {
+    flex-basis: 100%;
+    height: 0;
+}
+
+/* "Can't plan": a light pill, so it doesn't read as a result. */
+.rerun-plan-result.is-error {
+    background-color: var(--surface-control);
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: normal;
+}
+
+/* The plan's text links in a row, a thin rule between the ones shown. */
+.rerun-plan-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 4px;
+    margin-left: 6px;
+}
+
+/* Links and buttons on one line box: an <a> and a <button> size their
+   line differently (19 vs 18px here, the ↗ adding to the link's), which
+   set the link's text half a pixel low. */
+.rerun-plan-actions > * {
+    line-height: 18px;
+}
+
+.rerun-plan-actions > :not([hidden]) ~ :not([hidden]) {
+    margin-left: 12px;
+    padding-left: 12px;
+    border-left: 1px solid var(--border);
+}
+
+.rerun-plan-schedule-toggle {
     padding: 0;
     border: none;
     background: none;
     font: inherit;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--accent);
     cursor: pointer;
+    white-space: nowrap;
 }
 
-.rerun-reference-toggle::after {
-    content: '\25B8';
-    display: inline-block;
-    margin-left: 5px;
-    transition: transform 0.15s;
-}
-
-.rerun-reference-toggle.is-open::after {
-    transform: rotate(90deg);
-}
-
-.rerun-reference-toggle:hover {
+.rerun-plan-schedule-toggle:hover {
     text-decoration: underline;
 }
 
+/* The group sequential look schedule (look-schedule.js), opened under the
+   outcome line; table styles as in the changeandmeasure planner. */
+.rerun-plan-schedule {
+    margin-top: 10px;
+    overflow-x: auto;
+}
+
+/* It sits inside the main table's cell, so the main table's row rules,
+   fills and padding are undone here (!important beats their long :not()
+   chains). */
+.table-look-schedule {
+    width: auto !important;
+    min-width: 0 !important;
+    border-radius: 0;
+    overflow: visible;
+    table-layout: auto !important;
+    border-collapse: collapse;
+    background: none;
+    font-size: 13px;
+    color: var(--text-strong);
+}
+
+.table-look-schedule tr {
+    border: 0 !important;
+    background: none !important;
+}
+
+.table-look-schedule th,
+.table-look-schedule td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 4px 22px 4px 0 !important;
+    border: 0 !important;
+    background: none !important;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+    vertical-align: baseline;
+}
+
+.table-look-schedule th {
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border) !important;
+}
+
+.table-look-schedule .text-muted {
+    color: var(--text-muted);
+}
+
+.rerun-plan-schedule small {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.rerun-plan-link {
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.rerun-plan-link:hover {
+    text-decoration: underline;
+}
+
+.rerun-plan-hint {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* What the plan is sized on (the Export), before the hint: grey like it,
+   so only the links carry colour on that line. */
+.rerun-plan-base {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* Laid out like the plan card's sections: the label in the 150px column,
+   the text indented to start with the textarea above. */
 .rerun-change-full {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    max-width: 720px;
+    max-width: calc(136px + var(--panel-content-max));
+    display: grid;
+    grid-template-columns: 136px minmax(0, 1fr);
+    align-items: baseline;
+}
+
+.rerun-change-full > .rerun-panel-label {
+    white-space: normal;
+    padding-right: 12px;
+    line-height: 1.4;
 }
 
 .rerun-change-full-text {
     margin: 0;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-body);
 }
 
 .rerun-note-field {
     display: block;
     align-self: stretch;
     width: 100%;
-    max-width: 720px;
+    max-width: 1040px;
     box-sizing: border-box;
-    padding: 10px 12px;
+    padding: 12px 14px;
     font-family: inherit;
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 15px;
+    line-height: 1.55;
     color: var(--text-strong);
-    /* Translucent white over the row's blue: the field stays legible for typing
-       without cutting a hard white rectangle out of the block. No border -- the
-       tint alone marks the field, so nothing draws a line across the row. */
-    background-color: var(--field-tint);
-    border: 1px solid transparent;
+    /* Solid white, as the page the notes become: easier to read and type in
+       than a tint over the row's blue or amber. */
+    background-color: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    /* The field grows to fit its text (autoGrowNotesField), so it never needs to
-       scroll and never needs a drag handle. */
-    resize: none;
+    /* The field grows to fit its text plus one empty line (autoGrowNotesField),
+       so it never scrolls; the corner handle drags it taller if wanted. */
+    resize: vertical;
     overflow: hidden;
     min-height: 60px;
 }
@@ -2461,93 +2840,254 @@ tr.sub-row.highlighted-row .sub-row-name {
    type's glyph, so the picker doesn't repeat it. */
 .rerun-type-picker {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 8px;
     align-self: stretch;
 }
 
 /* Small-caps labels across the rerun panel: Test type, Original change, and
    the screenshot arm labels and preview captions. */
-.rerun-type-label,
+.rerun-panel-label,
+.rerun-screenshot-arm-label,
+.rerun-screenshot-preview-caption {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* The screenshot labels are secondary to the section labels (Decision, Notes,
+   ...): smaller, lighter weight and grey. */
 .rerun-screenshot-arm-label,
 .rerun-screenshot-preview-caption {
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-    color: var(--text-subtle);
-    white-space: nowrap;
+    color: #888;
 }
 
 /* Blank until a type is chosen, so it must not reserve space of its own. */
+/* "Meta-analyze with the original": a choice on top of the design. */
+.rerun-meta-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-strong);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.rerun-meta-toggle input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.rerun-meta-more {
+    margin-left: 8px;
+    font-size: 13px;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.rerun-meta-more:hover {
+    text-decoration: underline;
+}
+
 .rerun-type-description {
-    font-size: 11px;
-    line-height: 1.3;
-    color: var(--text-subtle);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-muted);
 }
 
 .rerun-type-description:empty {
     display: none;
 }
 
-.rerun-type-select {
-    padding: 5px 10px;
-    font-family: inherit;
-    font-size: 12px;
-    color: var(--text-body);
-    background-color: var(--field-tint);
-    border: 1px solid var(--border);
+/* The test designs as tiles: diagram over name, the chosen one filled dark. */
+.rerun-type-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.rerun-type-tile {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 92px;
+    padding: 8px 10px 7px;
+    font: inherit;
+    color: var(--text-strong);
+    background-color: var(--surface);
+    /* No border: the white fill sets each tile apart. */
+    border: 1px solid transparent;
     border-radius: 7px;
     cursor: pointer;
-    max-width: 320px;
 }
 
-/* The entry's origin tab's default and alternates, bolded in the open list so
-   the types most likely to fit this scenario stand out -- a browser usually
-   ignores custom <option> colors, but font-weight reliably comes through. */
-.rerun-type-option-recommended {
+/* Hover, shared with the Decision buttons: like the table header's, a light
+   blue fill with the text keeping its colour (the Decision buttons' blue, the
+   tiles' dark), a step deeper than the header's (and an open panel's) blue so
+   it still shows on a blue panel. No border. */
+.rerun-type-tile:not(.is-selected):hover,
+.rerun-decision-btn:not(.is-selected):hover {
+    background-color: #d6e7f8;
+}
+
+
+.rerun-type-tile:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.rerun-type-tile-diagram {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+}
+
+/* A decision's glyph (white in the row's blue tile): in the text colour here. */
+.rerun-type-tile-diagram > svg {
+    width: 24px;
+    height: 24px;
+}
+
+.rerun-type-tile-diagram > svg text {
+    fill: currentColor;
+}
+
+.rerun-type-tile-name {
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* A saved entry's single design: beside it, Change (to open the grid)
+   over the design's description. */
+.rerun-type-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    margin-left: 8px;
+}
+
+.rerun-type-change {
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.rerun-type-change:hover {
+    text-decoration: underline;
+}
+
+/* The designs most likely to fit the entry's scenario. */
+.rerun-type-tile.is-recommended .rerun-type-tile-name {
     font-weight: 700;
 }
 
-/* Divider before the Decide options (a disabled option of box-drawing
-   characters -- see buildRerunTypePicker): light grey like the summary bar's
-   dividers. Option text colour is one of the few things the browser's own
-   dropdown list honours. */
-.rerun-type-divider {
-    color: var(--border);
+.rerun-type-tile.is-selected {
+    color: var(--surface);
+    background-color: var(--text-strong);
+    border-color: var(--text-strong);
 }
 
-.rerun-type-select:hover {
-    border-color: var(--text-subtle);
-}
-
-/* A chosen type reads as a decision through darker, bolder text alone -- no
-   border or fill needed, which was too much contrast next to the row's
-   quieter controls. */
-.rerun-type-select.is-set {
+/* On the dark fill: the variations solid white with dark letters, the
+   control a white outline. */
+.rerun-type-tile.is-selected .rerun-type-variant {
     color: var(--text-strong);
-    font-weight: 700;
+    background-color: var(--surface);
+    border-color: var(--surface);
 }
 
-.rerun-type-select:focus {
-    outline: none;
-    border-color: var(--accent);
+.rerun-type-variant.is-control,
+.rerun-type-variant.is-muted {
+    background-color: transparent;
+}
+
+.rerun-type-tile.is-selected .rerun-type-variant.is-control {
+    color: var(--surface);
+    background-color: transparent;
+}
+
+.rerun-type-tile.is-selected .rerun-type-variant.is-muted {
+    color: #9a9a9a;
+    background-color: transparent;
+    border-color: #9a9a9a;
+}
+
+.rerun-type-tile.is-selected .rerun-type-split {
+    color: #bdbdbd;
+}
+
+/* The panel's first choice: Rerun, Ship it, Unship it, as one segmented
+   control; the chosen one filled dark like the chosen design tile. */
+/* Borderless like the tiles: white segments 2px apart, rounded only at the
+   two ends, as the power plan's pill bar. */
+.rerun-decision-options {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.rerun-decision-btn {
+    padding: 8px 17px;
+    font: inherit;
+    font-size: 14px;
+    /* Blue while unchosen, like the sortable headers' labels: a choice to
+       click. It stays blue on hover, as theirs does; white once chosen. */
+    color: var(--accent);
+    background-color: var(--surface);
+    border: none;
+    cursor: pointer;
+}
+
+.rerun-decision-btn:first-child {
+    border-radius: 7px 0 0 7px;
+}
+
+.rerun-decision-btn:last-child {
+    border-radius: 0 7px 7px 0;
+}
+
+
+
+.rerun-decision-btn:focus-visible {
+    position: relative;
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.rerun-decision-btn.is-selected {
+    position: relative;
+    color: var(--surface);
+    background-color: var(--text-strong);
+    border-color: var(--text-strong);
+}
+
+.rerun-panel-action-slot:empty {
+    display: none;
 }
 
 .rerun-type-variants {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-}
-
-/* Sits on the select's centreline. Rather than copy the select's height (which
-   would drift if its padding or font changed), the preview stretches to the
-   controls column and its contents are pushed to the top -- the select is the
-   first thing in that column, so the circles land beside it. */
-.rerun-type-preview {
-    display: inline-flex;
-    align-items: center;
 }
 
 /* One arm of the test. Circles echo the reference: a plain outline for a normal
@@ -2565,6 +3105,9 @@ tr.sub-row.highlighted-row .sub-row-name {
     font-weight: 700;
     line-height: 1;
     color: var(--text-body);
+    /* The variations filled white; the control (A) and faded arms stay
+       hollow, so the change reads as the solid thing. */
+    background-color: var(--surface);
     border: 1.5px solid var(--text-body);
     border-radius: 999px;
 }
@@ -2594,7 +3137,7 @@ tr.sub-row.highlighted-row .sub-row-name {
 .rerun-note-field:focus {
     outline: none;
     background-color: var(--surface);
-    border-color: transparent;
+    border-color: var(--text-strong);
     box-shadow: none;
 }
 
@@ -2611,7 +3154,7 @@ tr.sub-row.highlighted-row .sub-row-name {
     /* No left padding here -- .rerun-screenshot-layout's own margin-left
        (52px, matching .rerun-note-layout) provides the indent, same as the
        note row's td (padding: 0) does for its own content. */
-    padding: 4px 16px 14px 0;
+    padding: 12px 16px 48px 0;
     background-color: var(--hover-blue);
     border: 0;
 }
@@ -2625,16 +3168,21 @@ tr.sub-row.highlighted-row .sub-row-name {
    icon/name instead of sitting flush against the table edge. */
 .rerun-screenshot-layout {
     display: flex;
-    gap: 20px;
+    gap: 0;
     align-items: flex-start;
     margin-left: 52px;
+    max-width: calc(136px + var(--panel-content-max));
 }
 
+/* The arms stack in the panel's label column (136px, as --panel-label-w),
+   so the large previews start with the text above. */
 .rerun-screenshot-strip {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 16px;
-    flex: 0 0 auto;
+    flex: 0 0 136px;
+    box-sizing: border-box;
+    padding-right: 12px;
 }
 
 .rerun-screenshot-group {
@@ -2653,14 +3201,18 @@ tr.sub-row.highlighted-row .sub-row-name {
     gap: 6px;
     max-height: 420px;
     overflow-y: auto;
-    width: 120px;
+    width: 124px;
 }
 
 .rerun-screenshot-thumb {
-    height: 110px;
+    height: 54px;  /* small enough for an arm's desktop + mobile shots to share a line */
     width: auto;
+    /* A long full-page capture would be a sliver at this height: it's kept
+       a little wider, showing the top of the page. */
+    min-width: 24px;
     max-width: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: top;
     border: 1px solid var(--border);
     border-radius: 4px;
     background-color: var(--surface);
@@ -2670,6 +3222,29 @@ tr.sub-row.highlighted-row .sub-row-name {
 .rerun-screenshot-thumb.is-previewed {
     border-color: var(--accent);
     border-width: 2px;
+}
+
+/* Past two arms only one variant shows at a time: the others' thumbnails
+   fade until one is clicked to bring that variant in. */
+.rerun-screenshot-group.is-hidden-arm .rerun-screenshot-thumb {
+    opacity: 0.55;
+}
+
+.rerun-screenshot-group.is-hidden-arm .rerun-screenshot-thumb:hover {
+    opacity: 1;
+}
+
+.rerun-screenshot-group.is-shown .rerun-screenshot-arm-label {
+    color: #555;
+}
+
+/* Past two arms, an arm's name also brings it into a preview. */
+.rerun-screenshot-group:is(.is-shown, .is-hidden-arm) .rerun-screenshot-arm-label {
+    cursor: pointer;
+}
+
+.rerun-screenshot-group.is-hidden-arm .rerun-screenshot-arm-label:hover {
+    color: var(--accent);
 }
 
 /* One large preview per arm -- always visible (defaults to each arm's
@@ -2730,6 +3305,93 @@ tr.sub-row.highlighted-row .sub-row-name {
     width: auto;
     max-width: 100%;
     height: auto;
+    cursor: zoom-in;
+}
+
+/* Full-screen screenshot viewer (openScreenshotViewer): one shot on a dark
+   backdrop, fitted to the window's width and scrolling for long captures. */
+body.screenshot-viewer-open {
+    overflow: hidden;
+}
+
+.screenshot-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    background: rgba(20, 20, 20, 0.97);
+}
+
+.screenshot-viewer-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    color: #fff;
+    font-size: 14px;
+}
+
+.screenshot-viewer-caption {
+    font-weight: 600;
+}
+
+.screenshot-viewer-count {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.screenshot-viewer-close {
+    margin-left: auto;
+    padding: 0 8px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.screenshot-viewer-scroll {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 0 72px 24px;
+    text-align: center;
+}
+
+.screenshot-viewer-img {
+    max-width: 100%;
+    height: auto;
+    background: #fff;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+.screenshot-viewer-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 72px;
+    border: none;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 40px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.screenshot-viewer-nav:hover,
+.screenshot-viewer-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.screenshot-viewer-prev {
+    left: 12px;
+}
+
+.screenshot-viewer-next {
+    right: 12px;
 }
 
 /* Read-only change-note strip under a Rerun-tab row: a full-width band that
@@ -2751,9 +3413,9 @@ tbody tr.rerun-note-row:hover > td {
    alongside the dropdown, so it ignores the picker's own label/description. */
 .rerun-panel-btn {
     flex: 0 0 auto;
-    padding: 6px 16px;
+    padding: 9px 22px;
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 600;
     border-radius: 7px;
     cursor: pointer;
@@ -2775,7 +3437,7 @@ tbody tr.rerun-note-row:hover > td {
 .rerun-notes-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     align-self: stretch;
 }
 
@@ -2786,25 +3448,7 @@ tbody tr.rerun-note-row:hover > td {
     gap: 8px;
 }
 
-/* "Don't rerun": a peer of Rerun (one decision, two choices), so it looks
-   the same: blue until chosen, black once chosen (.is-selected). */
-.rerun-panel-btn-decline {
-    color: #fff;
-    background-color: var(--accent);
-    border: 1px solid var(--accent);
-}
-
-.rerun-panel-btn-decline[aria-disabled="true"] {
-    opacity: 0.45;
-    cursor: default;
-}
-
-.rerun-panel-btn-decline:not([aria-disabled="true"]):hover {
-    background-color: var(--accent-dark);
-    border-color: var(--accent-dark);
-}
-
-/* "+ Add another": a quiet text action after the two decisions. */
+/* "+ Add another": a quiet text action after Saved. */
 .rerun-panel-btn-link {
     padding: 6px 4px;
     color: var(--accent);
@@ -2824,16 +3468,10 @@ tbody tr.rerun-note-row:hover > td {
 
 /* Decided: filled, like the app's other selected states (black). */
 .rerun-panel-btn-add.is-selected,
-.rerun-panel-btn-add.is-selected:hover,
-.rerun-panel-btn-decline.is-selected {
+.rerun-panel-btn-add.is-selected:hover {
     color: #fff;
     background-color: var(--text-strong);
     border-color: var(--text-strong);
-}
-
-.rerun-panel-btn-decline.is-selected:hover {
-    background-color: #000;
-    border-color: #000;
 }
 
 
@@ -3726,6 +4364,46 @@ tr.row-declined td.signal-on::before {
     overflow-wrap: anywhere;
 }
 
+/* The entry's power plan, after its notes, in the rerun panel's format
+   (.rerun-plan): label, settings in words, then the outcome line. */
+.rerun-export-plan {
+    margin: 14px 0 0;
+}
+
+/* Right after the notes: one more paragraph, the notes' own 6px apart. */
+.rerun-export-notes + .rerun-export-plan {
+    margin-top: 6px;
+}
+
+.rerun-plan-settings-line {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-strong);
+}
+
+.rerun-plan-settings-line .rerun-plan-label {
+    text-transform: uppercase;
+}
+
+.rerun-plan-reset,
+.rerun-export-plan-edit,
+.rerun-export-plan-done {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.rerun-plan-reset:hover,
+.rerun-export-plan-edit:hover,
+.rerun-export-plan-done:hover {
+    text-decoration: underline;
+}
+
 /* A paragraph started by a typed "LABEL:", drawn as a pill before its text.
    Grey, not blue: it isn't clickable. */
 .rerun-export-notes p + p {
@@ -3782,8 +4460,8 @@ tr.row-declined td.signal-on::before {
 }
 
 .rerun-notes-hint {
-    font-size: 11px;
-    color: var(--text-subtle);
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
 .rerun-export-pill {
@@ -3838,7 +4516,10 @@ tr.row-declined td.signal-on::before {
 
     body.rerun-export-active > *:not(.container),
     .rerun-export-active .container > *:not(.rerun-export),
-    .rerun-export-active .rerun-export-add-notes {
+    .rerun-export-active .rerun-export-add-notes,
+    .rerun-export-active .rerun-plan-reset,
+    .rerun-export-active .rerun-export-plan-edit,
+    .rerun-export-active .rerun-export-plan-done {
         display: none !important;
     }
 
