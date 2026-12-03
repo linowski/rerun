@@ -212,7 +212,7 @@
             <div class="summary-panel summary-panel-stat" id="medianEffectPanel">
                 <div class="summary-panel-header">
                     <span class="summary-panel-title">Median Impact</span>
-                    <span class="summary-panel-subtitle">Relative effect on the primary metric</span>
+                    <span class="summary-panel-subtitle">Typical effect size, either way</span>
                 </div>
                 <div class="summary-metric-value" id="medianEffectValue"></div>
                 <div class="summary-metric-median"><span id="medianEffectCountValue"></span></div>
@@ -8080,18 +8080,20 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
                 });
             }
 
-            // 4. Median Impact: the primary effect across every test with one
-            // (`experiments` already holds only those).
+            // 4. Median Impact, across every test with a primary result
+            // (`experiments` already holds only those). Unsigned as the headline
+            // (median |effect|): winners and losers would cancel, while the MDE
+            // beside it is a size, so this is the like-for-like figure. No colour:
+            // a size has no good or bad direction. The signed median follows,
+            // small, for whether the changes help on balance.
             const medianEffect = median(experiments.map(exp => Number(exp.primaryMetric)));
-            writeSummaryStat('medianEffectValue', (medianEffect > 0 ? '+' : '') + medianEffect.toFixed(1) + '%', {
-                bands: [[medianEffect > 0, 'metric-good'], [medianEffect < 0, 'metric-danger']]
-            });
-            // Its size either way (median |effect|): signed effects cancel, while
-            // the MDE beside it is a size, so this is the like-for-like figure.
             const medianSize = median(experiments.map(exp => Math.abs(Number(exp.primaryMetric))));
-            writeSummaryStat('medianEffectCountValue', `${ofTests(total)} · size ±${medianSize.toFixed(1)}%`, { className: COUNT_CLASS });
+            const signed = (medianEffect > 0 ? '+' : '') + medianEffect.toFixed(1) + '%';
+            writeSummaryStat('medianEffectValue', '±' + medianSize.toFixed(1) + '%', { bands: [] });
+            writeSummaryStat('medianEffectCountValue', `${ofTests(total)} · signed ${signed}`, { className: COUNT_CLASS });
             document.getElementById('medianEffectPanel').dataset.tip =
-                `Winners and losers cancel in the median (${(medianEffect > 0 ? '+' : '') + medianEffect.toFixed(1)}%). Ignoring direction, the typical effect is ±${medianSize.toFixed(1)}%: compare it with Median MDE, the change these tests could reliably detect.`;
+                `The typical effect, ignoring direction: compare it with Median MDE, the change these tests could reliably detect. Signed, winners and losers cancel to ${signed}.`
+                + ' In low-powered tests noise inflates the size (it only ever adds to it), so real effects are likely smaller still.';
         }
 
         // ---- Editable tab parameter panel ----
