@@ -6,6 +6,22 @@
     "date": "2025-06-03",
     "startDate": "2025-05-25",
     "change": "Replaced text link with a full-width button above the fold",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Mobile",
+        "pageState": null,
+        "file": "images/dummy/product-cta-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Full-width button",
+        "viewport": "Mobile",
+        "pageState": null,
+        "file": "images/dummy/product-cta-b.svg"
+      }
+    ],
     "decision": "Not Shipped",
     "primaryMetric": 0.3,
     "primaryMetricLabel": "sales",
@@ -15,6 +31,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 9,
     "sampleSize": 2400000,
+    "controlN": 1196760,
+    "treatmentN": 1203240,
+    "primaryArms": {
+      "control": {
+        "events": 38296,
+        "visitors": 1196760
+      },
+      "test": {
+        "events": 38619,
+        "visitors": 1203240
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 107708,
+        "visitors": 1196760
+      },
+      "test": {
+        "events": 113706,
+        "visitors": 1203240
+      }
+    },
     "baseRate": 3.2,
     "triggered": [
       {
@@ -45,6 +83,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 52000,
+    "controlN": 26075,
+    "treatmentN": 25925,
+    "primaryArms": {
+      "control": {
+        "events": 1252,
+        "visitors": 26075
+      },
+      "test": {
+        "events": 1332,
+        "visitors": 25925
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 74314,
+        "visitors": 26075
+      },
+      "test": {
+        "events": 68714,
+        "visitors": 25925
+      }
+    },
     "baseRate": 4.8,
     "triggered": [
       {
@@ -65,6 +125,22 @@
     "date": "2025-04-14",
     "startDate": "2025-03-31",
     "change": "Swapped lifestyle photo for product shot with price",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/hero-banner-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Product shot",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/hero-banner-b.svg"
+      }
+    ],
     "decision": "Shipped",
     "primaryMetric": 21,
     "primaryMetricLabel": "sales",
@@ -74,6 +150,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 14,
     "sampleSize": 14000,
+    "controlN": 6992,
+    "treatmentN": 7008,
+    "primaryArms": {
+      "control": {
+        "events": 147,
+        "visitors": 6992
+      },
+      "test": {
+        "events": 178,
+        "visitors": 7008
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 979,
+        "visitors": 6992
+      },
+      "test": {
+        "events": 1315,
+        "visitors": 7008
+      }
+    },
     "baseRate": 2.1,
     "triggered": [
       {
@@ -100,6 +198,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 14,
     "sampleSize": 22000,
+    "controlN": 11032,
+    "treatmentN": 10968,
+    "primaryArms": {
+      "control": {
+        "events": 232,
+        "visitors": 11032
+      },
+      "test": {
+        "events": 182,
+        "visitors": 10968
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 1544,
+        "visitors": 11032
+      },
+      "test": {
+        "events": 1720,
+        "visitors": 10968
+      }
+    },
     "baseRate": 2.1,
     "triggered": [
       {
@@ -121,6 +241,22 @@
     "date": "2025-03-12",
     "startDate": "2025-02-23",
     "change": "Moved nav to a bottom bar with 5 fixed items",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Mobile",
+        "pageState": null,
+        "file": "images/dummy/mobile-nav-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Bottom bar",
+        "viewport": "Mobile",
+        "pageState": null,
+        "file": "images/dummy/mobile-nav-b.svg"
+      }
+    ],
     "decision": "Shipped",
     "primaryMetric": 10,
     "primaryMetricLabel": "sales",
@@ -130,6 +266,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 9,
     "sampleSize": 310000,
+    "controlN": 155403,
+    "treatmentN": 154597,
+    "primaryArms": {
+      "control": {
+        "events": 8547,
+        "visitors": 155403
+      },
+      "test": {
+        "events": 9353,
+        "visitors": 154597
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 13986,
+        "visitors": 155403
+      },
+      "test": {
+        "events": 13357,
+        "visitors": 154597
+      }
+    },
     "baseRate": 5.5,
     "triggered": [
       {
@@ -159,6 +317,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 9,
     "sampleSize": 3100000,
+    "controlN": 1548450,
+    "treatmentN": 1551550,
+    "primaryArms": {
+      "control": {
+        "events": 65035,
+        "visitors": 1548450
+      },
+      "test": {
+        "events": 64904,
+        "visitors": 1551550
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 139361,
+        "visitors": 1548450
+      },
+      "test": {
+        "events": 145225,
+        "visitors": 1551550
+      }
+    },
     "baseRate": 4.2,
     "triggered": [
       {
@@ -192,6 +372,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 35,
     "sampleSize": 45000,
+    "controlN": 22547,
+    "treatmentN": 22453,
+    "primaryArms": {
+      "control": {
+        "events": 1420,
+        "visitors": 22547
+      },
+      "test": {
+        "events": 1174,
+        "visitors": 22453
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 7891,
+        "visitors": 22547
+      },
+      "test": {
+        "events": 5187,
+        "visitors": 22453
+      }
+    },
     "baseRate": 6.3,
     "triggered": [
       {
@@ -218,6 +420,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 280000,
+    "controlN": 140280,
+    "treatmentN": 139720,
+    "primaryArms": {
+      "control": {
+        "events": 2525,
+        "visitors": 140280
+      },
+      "test": {
+        "events": 2641,
+        "visitors": 139720
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 399798,
+        "visitors": 140280
+      },
+      "test": {
+        "events": 438022,
+        "visitors": 139720
+      }
+    },
     "baseRate": 1.8,
     "iterations": 2,
     "triggered": [
@@ -249,6 +473,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 6,
     "sampleSize": 55000,
+    "controlN": 27423,
+    "treatmentN": 27577,
+    "primaryArms": {
+      "control": {
+        "events": 1947,
+        "visitors": 27423
+      },
+      "test": {
+        "events": 2017,
+        "visitors": 27577
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 1645,
+        "visitors": 27423
+      },
+      "test": {
+        "events": 1456,
+        "visitors": 27577
+      }
+    },
     "baseRate": 7.1,
     "triggered": [
       {
@@ -279,6 +525,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 9,
     "sampleSize": 2700000,
+    "controlN": 1349460,
+    "treatmentN": 1350540,
+    "primaryArms": {
+      "control": {
+        "events": 47231,
+        "visitors": 1349460
+      },
+      "test": {
+        "events": 48214,
+        "visitors": 1350540
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 121451,
+        "visitors": 1349460
+      },
+      "test": {
+        "events": 119118,
+        "visitors": 1350540
+      }
+    },
     "baseRate": 3.5,
     "triggered": [
       {
@@ -297,6 +565,29 @@
     "date": "2024-11-05",
     "startDate": "2024-10-12",
     "change": "Three pricing tiers side by side instead of stacked",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Stacked",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/pricing-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Side by side",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/pricing-b.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Compact Cards",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/pricing-c.svg"
+      }
+    ],
     "decision": "Not Shipped",
     "primaryMetric": 4.2,
     "primaryMetricLabel": "conversions",
@@ -306,6 +597,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 98000,
+    "controlN": 49044,
+    "treatmentN": 48956,
+    "primaryArms": {
+      "control": {
+        "events": 2648,
+        "visitors": 49044
+      },
+      "test": {
+        "events": 2755,
+        "visitors": 48956
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 139775,
+        "visitors": 49044
+      },
+      "test": {
+        "events": 148036,
+        "visitors": 48956
+      }
+    },
     "baseRate": 5.4,
     "iterations": 2,
     "triggered": [
@@ -326,7 +639,29 @@
         "secondaryMetric": 2.8,
         "secondaryMetricLabel": "revenue",
         "secondaryMetricType": "continuous",
-        "sampleSize": 97500
+        "sampleSize": 97500,
+        "controlN": 49044,
+        "treatmentN": 48456,
+        "primaryArms": {
+          "control": {
+            "events": 2648,
+            "visitors": 49044
+          },
+          "test": {
+            "events": 2583,
+            "visitors": 48456
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 139775,
+            "visitors": 49044
+          },
+          "test": {
+            "events": 141966,
+            "visitors": 48456
+          }
+        }
       }
     ]
   },
@@ -337,6 +672,29 @@
     "date": "2024-10-17",
     "startDate": "2024-09-28",
     "change": "Solid high-contrast button replacing the outlined one",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/atc-buttons-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Solid",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/atc-buttons-b.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Animated Pulse",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/atc-buttons-c.svg"
+      }
+    ],
     "decision": "Shipped",
     "primaryMetric": 8.7,
     "primaryMetricLabel": "adds to cart",
@@ -346,6 +704,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 320000,
+    "controlN": 160032,
+    "treatmentN": 159968,
+    "primaryArms": {
+      "control": {
+        "events": 20004,
+        "visitors": 160032
+      },
+      "test": {
+        "events": 21736,
+        "visitors": 159968
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 456091,
+        "visitors": 160032
+      },
+      "test": {
+        "events": 470498,
+        "visitors": 159968
+      }
+    },
     "baseRate": 12.5,
     "iterations": 2,
     "triggered": [
@@ -372,7 +752,29 @@
         "secondaryMetric": -0.5,
         "secondaryMetricLabel": "revenue",
         "secondaryMetricType": "continuous",
-        "sampleSize": 315000
+        "sampleSize": 315000,
+        "controlN": 160032,
+        "treatmentN": 154968,
+        "primaryArms": {
+          "control": {
+            "events": 20004,
+            "visitors": 160032
+          },
+          "test": {
+            "events": 19778,
+            "visitors": 154968
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 456091,
+            "visitors": 160032
+          },
+          "test": {
+            "events": 439451,
+            "visitors": 154968
+          }
+        }
       }
     ],
     "preregisteredSampleSize": 320000
@@ -384,6 +786,36 @@
     "date": "2024-09-24",
     "startDate": "2024-09-08",
     "change": "Benefit-led headline replacing the feature-led one",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Feature-led",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/lp-headline-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Benefit-led",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/lp-headline-b.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Question Format",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/lp-headline-c.svg"
+      },
+      {
+        "arm": "D",
+        "armLabel": "Social Proof",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/lp-headline-d.svg"
+      }
+    ],
     "decision": "Not Shipped",
     "primaryMetric": 3.5,
     "primaryMetricLabel": "signups",
@@ -393,6 +825,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 19000,
+    "controlN": 9510,
+    "treatmentN": 9490,
+    "primaryArms": {
+      "control": {
+        "events": 875,
+        "visitors": 9510
+      },
+      "test": {
+        "events": 904,
+        "visitors": 9490
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 27104,
+        "visitors": 9510
+      },
+      "test": {
+        "events": 27533,
+        "visitors": 9490
+      }
+    },
     "baseRate": 9.2,
     "iterations": 3,
     "triggered": [
@@ -413,7 +867,29 @@
         "secondaryMetric": 0.4,
         "secondaryMetricLabel": "revenue",
         "secondaryMetricType": "continuous",
-        "sampleSize": 18500
+        "sampleSize": 18500,
+        "controlN": 9510,
+        "treatmentN": 8990,
+        "primaryArms": {
+          "control": {
+            "events": 875,
+            "visitors": 9510
+          },
+          "test": {
+            "events": 810,
+            "visitors": 8990
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 27104,
+            "visitors": 9510
+          },
+          "test": {
+            "events": 25724,
+            "visitors": 8990
+          }
+        }
       },
       {
         "variationName": "Social Proof",
@@ -424,7 +900,29 @@
         "secondaryMetric": 4.3,
         "secondaryMetricLabel": "revenue",
         "secondaryMetricType": "continuous",
-        "sampleSize": 19200
+        "sampleSize": 19200,
+        "controlN": 9510,
+        "treatmentN": 9690,
+        "primaryArms": {
+          "control": {
+            "events": 875,
+            "visitors": 9510
+          },
+          "test": {
+            "events": 944,
+            "visitors": 9690
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 27104,
+            "visitors": 9510
+          },
+          "test": {
+            "events": 28804,
+            "visitors": 9690
+          }
+        }
       }
     ]
   },
@@ -444,6 +942,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 14000,
+    "controlN": 7001,
+    "treatmentN": 6999,
+    "primaryArms": {
+      "control": {
+        "events": 322,
+        "visitors": 7001
+      },
+      "test": {
+        "events": 343,
+        "visitors": 6999
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 19953,
+        "visitors": 7001
+      },
+      "test": {
+        "events": 20566,
+        "visitors": 6999
+      }
+    },
     "baseRate": 4.6,
     "triggered": [
       {
@@ -464,6 +984,36 @@
     "date": "2025-04-22",
     "startDate": "2025-04-07",
     "change": "Add-to-cart bar pinned to the viewport on scroll",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Mobile",
+        "pageState": "Top of page",
+        "file": "images/dummy/sticky-atc-a-top.svg"
+      },
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Mobile",
+        "pageState": "Scrolled",
+        "file": "images/dummy/sticky-atc-a-scrolled.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Sticky bar",
+        "viewport": "Mobile",
+        "pageState": "Top of page",
+        "file": "images/dummy/sticky-atc-b-top.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Sticky bar",
+        "viewport": "Mobile",
+        "pageState": "Scrolled",
+        "file": "images/dummy/sticky-atc-b-scrolled.svg"
+      }
+    ],
     "decision": "Shipped",
     "primaryMetric": 9.1,
     "primaryMetricLabel": "sales",
@@ -473,6 +1023,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 480000,
+    "controlN": 239304,
+    "treatmentN": 240696,
+    "primaryArms": {
+      "control": {
+        "events": 19862,
+        "visitors": 239304
+      },
+      "test": {
+        "events": 21796,
+        "visitors": 240696
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 682016,
+        "visitors": 239304
+      },
+      "test": {
+        "events": 736746,
+        "visitors": 240696
+      }
+    },
     "baseRate": 8.3,
     "iterations": 2,
     "triggered": [
@@ -501,6 +1073,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 22,
     "sampleSize": 1850000,
+    "controlN": 923058,
+    "treatmentN": 926942,
+    "primaryArms": {
+      "control": {
+        "events": 22153,
+        "visitors": 923058
+      },
+      "test": {
+        "events": 22380,
+        "visitors": 926942
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 203073,
+        "visitors": 923058
+      },
+      "test": {
+        "events": 204335,
+        "visitors": 926942
+      }
+    },
     "baseRate": 2.4,
     "triggered": [
       {
@@ -528,6 +1122,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 1.4,
     "sampleSize": 260000,
+    "controlN": 129961,
+    "treatmentN": 130039,
+    "primaryArms": {
+      "control": {
+        "events": 7668,
+        "visitors": 129961
+      },
+      "test": {
+        "events": 6713,
+        "visitors": 130039
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 6238128,
+        "visitors": 129961
+      },
+      "test": {
+        "events": 5730038,
+        "visitors": 130039
+      }
+    },
     "baseRate": 5.9,
     "triggered": [
       {
@@ -548,6 +1164,36 @@
     "date": "2025-07-08",
     "startDate": "2025-07-01",
     "change": "Banner showing spend remaining for free shipping",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/shipping-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Free Over $40",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/shipping-b.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Free Over $50",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/shipping-c.svg"
+      },
+      {
+        "arm": "D",
+        "armLabel": "Free Over $75",
+        "viewport": "Desktop",
+        "pageState": null,
+        "file": "images/dummy/shipping-d.svg"
+      }
+    ],
     "decision": "Not Shipped",
     "primaryMetric": 5.8,
     "primaryMetricLabel": "conversions",
@@ -557,6 +1203,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 0.8,
     "sampleSize": 76000,
+    "controlN": 38061,
+    "treatmentN": 37939,
+    "primaryArms": {
+      "control": {
+        "events": 2550,
+        "visitors": 38061
+      },
+      "test": {
+        "events": 2689,
+        "visitors": 37939
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 2588148,
+        "visitors": 38061
+      },
+      "test": {
+        "events": 2706265,
+        "visitors": 37939
+      }
+    },
     "baseRate": 6.7,
     "iterations": 2,
     "triggered": [
@@ -577,7 +1245,29 @@
         "secondaryMetric": 6.3,
         "secondaryMetricLabel": "average order value",
         "secondaryMetricType": "continuous",
-        "sampleSize": 75200
+        "sampleSize": 75200,
+        "controlN": 38061,
+        "treatmentN": 37139,
+        "primaryArms": {
+          "control": {
+            "events": 2550,
+            "visitors": 38061
+          },
+          "test": {
+            "events": 2541,
+            "visitors": 37139
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 2588148,
+            "visitors": 38061
+          },
+          "test": {
+            "events": 2684555,
+            "visitors": 37139
+          }
+        }
       },
       {
         "variationName": "Free Over $75",
@@ -588,7 +1278,29 @@
         "secondaryMetric": 1.2,
         "secondaryMetricLabel": "average order value",
         "secondaryMetricType": "continuous",
-        "sampleSize": 74800
+        "sampleSize": 74800,
+        "controlN": 38061,
+        "treatmentN": 36739,
+        "primaryArms": {
+          "control": {
+            "events": 2550,
+            "visitors": 38061
+          },
+          "test": {
+            "events": 2378,
+            "visitors": 36739
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 2588148,
+            "visitors": 38061
+          },
+          "test": {
+            "events": 2528231,
+            "visitors": 36739
+          }
+        }
       }
     ],
     "preregisteredSampleSize": 76000
@@ -609,6 +1321,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 0.5,
     "sampleSize": 11500,
+    "controlN": 5736,
+    "treatmentN": 5764,
+    "primaryArms": {
+      "control": {
+        "events": 218,
+        "visitors": 5736
+      },
+      "test": {
+        "events": 209,
+        "visitors": 5764
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 355632,
+        "visitors": 5736
+      },
+      "test": {
+        "events": 362371,
+        "visitors": 5764
+      }
+    },
     "baseRate": 3.8,
     "triggered": [
       {
@@ -635,6 +1369,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 135000,
+    "controlN": 67406,
+    "treatmentN": 67594,
+    "primaryArms": {
+      "control": {
+        "events": 6336,
+        "visitors": 67406
+      },
+      "test": {
+        "events": 6856,
+        "visitors": 67594
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 192107,
+        "visitors": 67406
+      },
+      "test": {
+        "events": 203238,
+        "visitors": 67594
+      }
+    },
     "baseRate": 9.4,
     "triggered": [
       {
@@ -663,6 +1419,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 0.7,
     "sampleSize": 210000,
+    "controlN": 104843,
+    "treatmentN": 105157,
+    "primaryArms": {
+      "control": {
+        "events": 356466,
+        "visitors": 104843
+      },
+      "test": {
+        "events": 368975,
+        "visitors": 105157
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 251623,
+        "visitors": 104843
+      },
+      "test": {
+        "events": 258939,
+        "visitors": 105157
+      }
+    },
     "baseRate": 7.2,
     "iterations": 3,
     "triggered": [
@@ -691,6 +1469,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 18,
     "sampleSize": 420000,
+    "controlN": 210420,
+    "treatmentN": 209580,
+    "primaryArms": {
+      "control": {
+        "events": 23777,
+        "visitors": 210420
+      },
+      "test": {
+        "events": 24109,
+        "visitors": 209580
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 37876,
+        "visitors": 210420
+      },
+      "test": {
+        "events": 38064,
+        "visitors": 209580
+      }
+    },
     "baseRate": 11.3,
     "iterations": 3,
     "triggered": [
@@ -712,6 +1512,36 @@
     "date": "2025-01-28",
     "startDate": "2025-01-12",
     "change": "Promo modal on entry instead of an inline banner",
+    "screenshots": [
+      {
+        "arm": "A",
+        "armLabel": "Control",
+        "viewport": "Desktop",
+        "pageState": "On load",
+        "file": "images/dummy/promo-modal-a.svg"
+      },
+      {
+        "arm": "B",
+        "armLabel": "Modal on entry",
+        "viewport": "Desktop",
+        "pageState": "On load",
+        "file": "images/dummy/promo-modal-b.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Delayed 10s",
+        "viewport": "Desktop",
+        "pageState": "On load",
+        "file": "images/dummy/promo-modal-c-load.svg"
+      },
+      {
+        "arm": "C",
+        "armLabel": "Delayed 10s",
+        "viewport": "Desktop",
+        "pageState": "After 10s",
+        "file": "images/dummy/promo-modal-c-10s.svg"
+      }
+    ],
     "decision": "Not Shipped",
     "primaryMetric": -9.3,
     "primaryMetricLabel": "conversions",
@@ -721,6 +1551,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 45,
     "sampleSize": 890000,
+    "controlN": 444555,
+    "treatmentN": 445445,
+    "primaryArms": {
+      "control": {
+        "events": 18227,
+        "visitors": 444555
+      },
+      "test": {
+        "events": 16565,
+        "visitors": 445445
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 200050,
+        "visitors": 444555
+      },
+      "test": {
+        "events": 172187,
+        "visitors": 445445
+      }
+    },
     "baseRate": 4.1,
     "triggered": [
       {
@@ -740,7 +1592,29 @@
         "secondaryMetric": -5.6,
         "secondaryMetricLabel": "bounce rate",
         "secondaryMetricType": "binary",
-        "sampleSize": 885000
+        "sampleSize": 885000,
+        "controlN": 444555,
+        "treatmentN": 440445,
+        "primaryArms": {
+          "control": {
+            "events": 18227,
+            "visitors": 444555
+          },
+          "test": {
+            "events": 17661,
+            "visitors": 440445
+          }
+        },
+        "secondaryArms": {
+          "control": {
+            "events": 200050,
+            "visitors": 444555
+          },
+          "test": {
+            "events": 187101,
+            "visitors": 440445
+          }
+        }
       }
     ],
     "preregisteredSampleSize": 890000
@@ -763,6 +1637,28 @@
     "secondaryMetricType": "continuous",
     "secondaryCV": 12,
     "sampleSize": 2400000,
+    "controlN": 1202520,
+    "treatmentN": 1197480,
+    "primaryArms": {
+      "control": {
+        "events": 144302,
+        "visitors": 1202520
+      },
+      "test": {
+        "events": 143267,
+        "visitors": 1197480
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 3427182,
+        "visitors": 1202520
+      },
+      "test": {
+        "events": 3426469,
+        "visitors": 1197480
+      }
+    },
     "baseRate": 12,
     "triggered": [
       {
@@ -790,6 +1686,28 @@
     "secondaryMetricType": "binary",
     "secondaryBaseRate": 12,
     "sampleSize": 46000,
+    "controlN": 22993,
+    "treatmentN": 23007,
+    "primaryArms": {
+      "control": {
+        "events": 1655,
+        "visitors": 22993
+      },
+      "test": {
+        "events": 1663,
+        "visitors": 23007
+      }
+    },
+    "secondaryArms": {
+      "control": {
+        "events": 2759,
+        "visitors": 22993
+      },
+      "test": {
+        "events": 2744,
+        "visitors": 23007
+      }
+    },
     "baseRate": 7.2,
     "triggered": [
       {

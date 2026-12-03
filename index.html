@@ -344,7 +344,7 @@
                  yet (Segments, Patterns, Custom). Shares .tab-params-panel so it
                  lines up with the editable rule rows on the other tabs. -->
             <div id="placeholderPanel" class="tab-params-panel">
-                <span class="tab-param-text custom-panel-placeholder">Placeholder to add custom rules in the future</span>
+                <span class="tab-param-text custom-panel-placeholder"></span>
             </div>
 
             <!-- Rerun tab: save the list to a JSON file, or load one saved earlier. -->
@@ -1313,9 +1313,9 @@
         const GROUP_FINAL_Z = SequentialDesign.bounds(SEQUENTIAL_POWER_ALPHA).efficacy[SequentialDesign.LOOKS - 1];
         // Fixed horizon's assumption, shown as the tooltip on its note.
         const FIXED_NOTES = [
-            'Fixed horizon reads each test once, at its final sample size, as if that size was set before launch and nobody stopped early on the results.',
-            'If people did peek and stop when it looked good, the real false positive rate is higher than alpha. Sequential (mSPRT) and Group sequential price that in.',
-            'The Sample size column flags fixed-horizon tests with no planned size ("No prereg"), or that stopped short of it.'
+            'Reads each test once, at its final sample size, as if planned and never stopped early.',
+            'Peeking and stopping early pushes the real false positive rate above alpha; the sequential methods allow for it.',
+            'Sample size flags tests with no planned size ("No prereg") or that stopped short of it.'
         ].join('\n\n');
 
         const GROUP_NOTES = [
@@ -1684,6 +1684,14 @@
                 title: 'Your Custom Tests',
                 subtitle: 'Define your own rules to filter and highlight experiments.'
             }
+        };
+
+        // Tabs with no rule of their own yet: what each will do, on the rule
+        // row (#placeholderPanel).
+        const PLACEHOLDER_TAB_TEXT = {
+            segments: 'Coming soon: segments that reacted differently, worth a rerun of their own.',
+            patterns: 'Coming soon: tests that share a change, compared and meta-analyzed together.',
+            custom: 'Coming soon: your own rules for which tests to highlight.'
         };
 
         // The rerun list. A test can be on it more than once (rerun as-is, and
@@ -3380,6 +3388,34 @@
         }
 
         // The one place rows are written to the document.
+        // The Rerun tab with nothing to show: one line on what to do, and a
+        // link to the first scenario tab that highlights something. A search
+        // that hides every entry just says so.
+        function renderRerunEmptyRow() {
+            const term = currentSearchTerm();
+            const children = [];
+            if (term && rerunInstances.length) {
+                children.push(el('div', { class: 'rerun-empty-text', textContent: `No reruns match “${term}”.` }));
+            } else {
+                children.push(
+                    el('div', { class: 'rerun-empty-title', textContent: 'No reruns yet' }),
+                    el('div', { class: 'rerun-empty-text', textContent: 'Open a highlighted test on any tab and save a rerun.' })
+                );
+                const badge = Array.from(document.querySelectorAll('.tab .tab-count-badge[data-count-for]'))
+                    .find(b => b.style.display !== 'none' && Number(b.textContent) > 0);
+                const label = badge?.closest('.tab')?.querySelector('.tab-label')?.textContent.trim();
+                if (label) {
+                    children.push(el('button', { type: 'button', class: 'import-status-refresh rerun-empty-tab', dataset: { tab: badge.dataset.countFor }, textContent: `Start with ${label} →` }));
+                }
+            }
+            return el('tr', { class: 'rerun-empty-row' }, el('td', { colSpan: tableColumnCount() }, children));
+        }
+
+        tableBody.addEventListener('click', e => {
+            const link = e.target.closest('.rerun-empty-tab');
+            if (link) document.querySelector(`.tab[data-tab="${CSS.escape(link.dataset.tab)}"]`)?.click();
+        });
+
         function renderView(tabType = getActiveTabType()) {
             const exporting = tabType === 'rerun-export';
             document.body.classList.toggle('rerun-export-active', exporting);
@@ -3418,6 +3454,8 @@
             renderPaginationControls();
             updateRerunTabCount();
             updateTabCountBadges();
+            // After the badges, whose counts it links to.
+            if (tabType === 'rerun' && !pageRows.length) tableBody.appendChild(renderRerunEmptyRow());
         }
 
         // Entries added together via "Rerun as Compound" share a compoundGroup
@@ -8173,8 +8211,9 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
 
                 // Toggle the placeholder panel for tabs with no editable rule
                 // of their own yet.
-                const placeholderTabs = ['segments', 'patterns', 'custom'];
-                document.getElementById('placeholderPanel').classList.toggle('visible', placeholderTabs.includes(tabType));
+                const placeholder = PLACEHOLDER_TAB_TEXT[tabType];
+                document.getElementById('placeholderPanel').classList.toggle('visible', !!placeholder);
+                if (placeholder) document.querySelector('#placeholderPanel .custom-panel-placeholder').textContent = placeholder;
                 document.getElementById('rerunActionsPanel').classList.toggle('visible', tabType === 'rerun');
                 document.getElementById('rerunSharePanel').classList.toggle('visible', tabType === 'rerun-export');
 

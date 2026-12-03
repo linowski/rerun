@@ -613,8 +613,11 @@ h1 {
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 6px;
-    /* Room around the inputs, so the line breathes like the summary bar. */
-    padding: 16px 20px;
+    /* Room around the inputs, so the line breathes like the summary bar. The
+       left edge lines up with the Experiment Name column's text: the 40px
+       select column (<colgroup>) plus the cell's 16px padding, less the 6px
+       gap after the zero-width ::before height spacer, itself a flex item. */
+    padding: 16px 20px 16px 50px;
     font-size: 13px;
     color: var(--text-body);
 }
@@ -3249,11 +3252,11 @@ tr.sub-row.highlighted-row .sub-row-name {
 
 /* One large preview per arm -- always visible (defaults to each arm's
    first shot), side by side rather than stacked, so both arms compare
-   directly without clicking anything first. Columns split the row evenly
-   (flex: 1 1 0) so two desktop-width shots that can't both fit at native
-   size still sit side by side, each capped to its fair share; the FRAME
-   inside (not the column) then hugs its own image's actual width, so a
-   narrower mobile capture doesn't drag empty space along with it. */
+   directly without clicking anything first. Columns size to their image
+   (flex: 0 1 auto), capped at half the row: two desktop-width shots that
+   can't both fit at native size still split the row evenly, while two
+   mobile captures sit next to each other instead of half a row apart. The
+   FRAME inside hugs its own image's actual width. */
 .rerun-screenshot-preview-row {
     display: flex;
     gap: 16px;
@@ -3266,8 +3269,9 @@ tr.sub-row.highlighted-row .sub-row-name {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-width: 0;
+    max-width: calc(50% - 8px);
 }
 
 .rerun-screenshot-preview-caption {
@@ -4158,6 +4162,35 @@ tr.row-declined td.signal-on::before {
 
 .import-status-refresh:hover {
     text-decoration: underline;
+}
+
+/* The Rerun tab with nothing listed: what to do next, and a link to the
+   first scenario tab that highlights something. */
+tbody tr.rerun-empty-row,
+tbody tr.rerun-empty-row:hover {
+    background-color: var(--surface);
+}
+
+.rerun-empty-row td {
+    padding: 48px 20px 56px;
+    text-align: center;
+}
+
+.rerun-empty-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #2c2c2c;
+    margin-bottom: 8px;
+}
+
+.rerun-empty-text {
+    font-size: 14px;
+    color: #555;
+}
+
+.rerun-empty-tab {
+    margin-top: 12px;
+    font-size: 14px;
 }
 
 /* Destructive links on the Rerun tab's file row (Clear list, Remove them):
