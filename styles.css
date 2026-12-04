@@ -17,6 +17,9 @@
     --text-body: #333;
     --text-muted: #555;
     --text-subtle: #888;
+    /* Small sub-labels under the table's figures (per day, run length, arm
+       counts, reach, gain notes, p-value notes): one grey, a step darker. */
+    --text-sublabel: #666;
     --text-faint: #999;
     --border: #e0e0e0;
     /* Row separators: --row-divider between experiment families, the softer
@@ -167,6 +170,11 @@ h1 {
     outline: none;
     /* Dark, like the notes field: blue is for links and decided states. */
     border-color: var(--text-strong);
+}
+
+/* The black % change field can't show a dark border: a ring outside it. */
+.rerun-plan.is-edited .rerun-plan-sentence .tab-param-input.rerun-plan-mde:focus {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text-strong);
 }
 
 /* Positions the method note under the dropdown without taking up layout
@@ -362,6 +370,12 @@ h1 {
     bottom: -1px;
 }
 
+/* A one-word label leaves the tab narrower than its icon plus count badge:
+   wide enough that the badge stays inside the tab (and its selected box). */
+.tab[data-tab="all"] {
+    min-width: 116px;
+}
+
 /* Only an inactive tab gets the hover treatment: the active tab is already
    white and already blue-labelled, so hovering it must not repaint it blue or
    draw the underline meant to signal "not yet selected, but about to be". */
@@ -401,7 +415,7 @@ h1 {
    that reserved room for a separator no longer drawn. */
 .tab[data-tab="rerun"] {
     /* Pull the label closer to the icon than the shared 8px gap: a bigger
-       icon (62px vs the scenario tabs' 40px) makes that same gap read wider. */
+       icon (52px vs the scenario tabs' 40px) makes that same gap read wider. */
     gap: 4px;
 }
 
@@ -422,16 +436,17 @@ h1 {
 }
 
 /* The same size at every width: the narrow-layout queries shrink the
-   scenario tabs' icons, but this selector outranks theirs, so it stays put. */
+   scenario tabs' icons, but this selector outranks theirs, so it stays put.
+   Export's 52px, so the three rerun-list tabs read as one set. */
 .tab[data-tab="rerun"] .tab-icon {
-    width: 62px;
-    height: 62px;
-    flex-basis: 62px;
+    width: 52px;
+    height: 52px;
+    flex-basis: 52px;
 }
 
 /* Export reads as Rerun's companion: a bigger icon than the scenario tabs',
    with the same tight label gap, and set so both labels share a line
-   (Rerun's label sits at -5px + 62px + 4px; this one at 5px + 52px + 4px). */
+   (both at 5px + 52px + 4px). */
 .tab[data-tab="rerun-export"],
 .tab[data-tab="declined"] {
     gap: 4px;
@@ -502,7 +517,7 @@ h1 {
    sit lower (see .tab-icon-wrap's margin-top above) -- the Rerun tab keeps
    its own blue-box treatment and isn't meant to track that adjustment. */
 .rerun-icon-wrap {
-    margin-top: -5px;
+    margin-top: 5px;
 }
 
 /* Scenario tabs: how many rows the tab's rule currently matches. Amber ties
@@ -549,14 +564,13 @@ h1 {
     color: var(--text-subtle);
 }
 
-/* A step larger than the scenario badges (26px, 14px number): on the
-   Rerun tab's larger 62px tile, the same size read smaller. */
+/* The scenario badges' size, on the Rerun tile's corner. */
 .rerun-count-badge {
-    top: -8px;
+    top: -7px;
     /* Left-anchored, so a longer count grows outward, not over the icon. */
-    left: calc(100% - 18px);
-    min-width: 26px;
-    height: 26px;
+    left: calc(100% - 16px);
+    min-width: 24px;
+    height: 24px;
     padding: 0 6px;
     /* Same amber as every scenario tab's count badge, for one consistent
        "this many" treatment across all the tabs rather than a one-off blue,
@@ -564,7 +578,7 @@ h1 {
     background-color: var(--highlight-bg);
     border-color: #e6c35c;
     color: var(--text-strong);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
 }
 
@@ -855,6 +869,13 @@ td {
     border-bottom: 0;
 }
 
+/* A row's headline figures share one line: each cell's first line of text
+   sits on the row's baseline (name, gain, metrics, p-value and power pills),
+   rather than each block being centred on its own height. */
+tbody > tr > td {
+    vertical-align: baseline;
+}
+
 /* Column width stays as the <colgroup> sets it (40px) -- shifting this cell's
    own padding instead of the column width nudges the icon right without
    moving every other column over, since this table is fixed-layout with
@@ -1058,7 +1079,7 @@ tr.row-flash {
    against yet, just the pace for eyeballing against a rerun decision. */
 .sample-size-rate {
     font-size: 11px;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
     white-space: nowrap;
 }
 
@@ -1077,7 +1098,7 @@ tr.row-flash {
     font-size: 11px;
     font-weight: 400;
     line-height: 1.35;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
     white-space: nowrap;
 }
 
@@ -1095,7 +1116,7 @@ tr.row-flash {
 .run-days {
     display: block;
     font-size: 11px;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
     opacity: 0.8;
 }
 
@@ -1156,6 +1177,26 @@ td.col-decision {
     background-color: transparent;
     outline: 1px dashed var(--text-faint);
     outline-offset: -1px;
+}
+
+/* All tab: the scenarios that flagged a test, stacked under its rerun button
+   like the origin badge on other tabs. The origin badge would repeat one of
+   them, so it gives way. */
+.rerun-row-flags {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.rerun-row-flag {
+    width: 17px;
+    height: 17px;
+    object-fit: contain;
+}
+
+.row-controls:has(.rerun-row-flags) .rerun-row-origin {
+    display: none !important;
 }
 
 /* Change: what the variation did, under the experiment name. Free text, so it
@@ -1274,27 +1315,6 @@ th.col-power {
     border-bottom-color: var(--text-strong);
 }
 
-.iteration-dots {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    flex-wrap: wrap;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0 8px;
-    background-color: var(--surface);
-    border-radius: 5px;
-}
-
-.iteration-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--signal-fill);
-    display: inline-block;
-}
-
 .cell-empty {
     font-size: 14px;
     color: var(--text-subtle);
@@ -1346,6 +1366,7 @@ th.col-power {
 
 .traffic-bar-wrapper {
     width: 100%;
+    max-width: 56px;
     height: 10px;
     background-color: var(--surface);
     border-radius: 5px;
@@ -1366,7 +1387,8 @@ th.col-power {
 
 .traffic-subtitle {
     font-size: 11px;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
+    white-space: nowrap;
 }
 
 .owner-link {
@@ -1758,7 +1780,7 @@ th.col-method {
     font-weight: 600;
     letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
 }
 
 /* The test's arms under its method ("A/B", "A/B/C", "5 ARMS"): a small
@@ -1778,6 +1800,71 @@ th.col-method {
     display: flex;
     flex-direction: column;
     gap: 2px;
+}
+
+/* Anticipated gain: the shrunk lift a rerun can expect, a size up from the
+   metric beside it, with the exaggeration it was divided by under it. */
+th.col-gain,
+td.col-gain {
+    text-align: right;
+    padding-left: 8px;
+    padding-right: 16px;
+}
+
+.gain-container {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.gain-value {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-strong);
+    white-space: nowrap;
+}
+
+/* Your figure, edited in the plan: the black pill its input field wears. */
+.gain-container.is-edited .gain-value {
+    padding: 3px 8px;
+    border-radius: 6px;
+    background-color: var(--text-strong);
+    color: var(--surface);
+}
+
+.gain-value:empty {
+    display: none;
+}
+
+.gain-label {
+    font-size: 11px;
+    color: var(--text-sublabel);
+    white-space: nowrap;
+}
+
+/* "Full weeks", in the plan's link row. */
+.rerun-plan-weeks {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.rerun-plan-weeks input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+/* All tab: how long a rerun needs to confirm the gain. */
+.gain-rerun {
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--text-sublabel);
+    white-space: nowrap;
 }
 
 /* Right-align the primary and secondary metrics */
@@ -1864,7 +1951,7 @@ th.col-secondary-p {
     margin-top: 3px;
     font-size: 10px;
     letter-spacing: 0.04em;
-    color: var(--text-subtle);
+    color: var(--text-sublabel);
     cursor: help;
 }
 
@@ -1882,6 +1969,19 @@ th.col-secondary-p {
 
 /* The p-value as a solid badge, same treatment as the Power column's badge:
    background set inline via sensitivityColor(pvalueStrength(...)). */
+/* The secondary metric's p-value: plain text, green when under alpha. */
+.pvalue-plain {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.pvalue-plain-sig {
+    color: var(--success);
+}
+
 .pvalue-badge {
     display: inline-block;
     font-size: 14px;
@@ -2034,6 +2134,12 @@ tr.sub-row td {
     padding-bottom: 14px;
     border: 0;
     border-top: 1px solid var(--row-divider-soft);
+}
+
+/* Between two amber rows of one test, the hairline turns white: grey reads
+   muddy on amber. Thin, not the 16px gap that separates different tests. */
+tr:is(.highlighted-row, .expanded-highlight) + tr.sub-row.highlighted-row td {
+    border-top: 2px solid var(--surface);
 }
 
 tr.sub-row td.col-name {
@@ -2547,10 +2653,33 @@ tr.sub-row.highlighted-row .sub-row-name {
     max-width: 320px;
 }
 
+/* Parts of the sentence a hypothesis doesn't use (arrangePlanSentence). */
+.rerun-plan-sentence > [hidden] {
+    display: none !important;
+}
+
 /* The number fields as narrow as the header's MDE and Alpha (.mde-input). */
 .rerun-plan-sentence .tab-param-input {
     width: 42px;
     padding: 8px 4px;
+}
+
+/* The % change is the row's Gain figure (one number), so it looks like it:
+   20px bold, wide enough for "12.5"; once the plan is edited, the same black
+   pill the Gain then wears. */
+.rerun-plan-sentence .tab-param-input.rerun-plan-mde {
+    width: 68px;
+    padding: 2px 4px;
+    border-radius: 6px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.rerun-plan.is-edited .rerun-plan-sentence .tab-param-input.rerun-plan-mde {
+    border-color: var(--text-strong);
+    background-color: var(--text-strong);
+    color: var(--surface);
+    caret-color: var(--surface);
 }
 
 /* The run time and sample as a pill, the p-value pills' shape in dark grey. */
@@ -2569,6 +2698,31 @@ tr.sub-row.highlighted-row .sub-row-name {
     padding: 8px 16px;
     border-radius: 6px;
     font-size: 17px;
+}
+
+/* Export: the planned effect ("20%") opens the bar, the same black and
+   headline size, joined to the run time as one segmented bar. */
+.rerun-plan-effect {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    padding: 0 16px;
+    margin-right: -8px;
+    border-radius: 6px 0 0 6px;
+    background-color: var(--text-strong);
+    color: var(--surface);
+    font-size: 21px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rerun-plan-effect[hidden] {
+    display: none;
+}
+
+.rerun-plan-effect:not([hidden]) + .rerun-plan-result {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
 }
 
 /* The ship rule, right after the run time: the same black and headline
@@ -2593,6 +2747,11 @@ tr.sub-row.highlighted-row .sub-row-name {
     font-size: 15px;
     font-weight: 400;
     color: #d6d6d6;
+}
+
+/* The ship rule's p, a size below its lift. */
+.rerun-plan-detail-p {
+    font-size: 13px;
 }
 
 /* The plan's error rates beside the pill, as the summary bar reads them. */
@@ -2878,7 +3037,8 @@ tr.sub-row.highlighted-row .sub-row-name {
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: var(--text-strong);
+    /* Blue, like the panel's other clickable text (links, Reset). */
+    color: var(--accent);
     white-space: nowrap;
     cursor: pointer;
 }
@@ -2982,7 +3142,8 @@ tr.sub-row.highlighted-row .sub-row-name {
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
-    margin-left: 8px;
+    /* 20px from the tile with the row's gap: clear of it, still its link. */
+    margin-left: 14px;
 }
 
 .rerun-type-change {

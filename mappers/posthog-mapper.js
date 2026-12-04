@@ -666,24 +666,20 @@ const PostHogMapper = {
      */
     reach(experiment) {
         const rollout = this.rollout(experiment);
-        const rolloutText = rollout !== null ? ` Flag rollout: ${rollout}% of eligible users.` : '';
         const exposed = this.exposedCount(experiment);
         const visitors = experiment._siteVisitors;
         if (exposed && visitors) {
             const share = Math.min(100, exposed / visitors * 100);
-            const { from, to } = this.testWindow(experiment);
             return {
                 traffic: share >= 10 ? Math.round(share) : Math.round(share * 10) / 10,
-                reachLabel: 'of site visitors',
-                reachNote: `${exposed.toLocaleString()} exposed of ${visitors.toLocaleString()} people with a page view `
-                    + `between ${from.slice(0, 10)} and ${to.slice(0, 10)}.${rolloutText}`
+                reachLabel: 'of visitors',
+                reachNote: `${exposed.toLocaleString()} of ${visitors.toLocaleString()} total site visitors`
             };
         }
         return {
             traffic: rollout,
             reachLabel: 'rollout',
-            reachNote: 'Share of eligible users the flag enrolled, not of all site visitors '
-                + '(no visitor count for this test yet: Re-pull all fetches it).'
+            reachNote: 'Flag rollout, not site visitors (Re-pull all to count them)'
         };
     },
 
@@ -734,8 +730,8 @@ const PostHogMapper = {
             // The secondary's own base rate, so an estimate of its p-value
             // doesn't borrow the primary's.
             secondaryBaseRate: secondary?.baseRate ?? null,
-            pvalueMissingReason: primary?.pvalueReason ? `PostHog reported no p-value: ${primary.pvalueReason}.` : null,
-            secondaryPvalueMissingReason: secondary?.pvalueReason ? `PostHog reported no p-value: ${secondary.pvalueReason}.` : null,
+            pvalueMissingReason: primary?.pvalueReason ? `PostHog gave none (${primary.pvalueReason})` : null,
+            secondaryPvalueMissingReason: secondary?.pvalueReason ? `PostHog gave none (${secondary.pvalueReason})` : null,
             testMethod: this.testMethod(experiment, primary?.method),
             // CUPED variance reduction in PostHog's analysis (true / false;
             // null when the experiment leaves it to the project default).

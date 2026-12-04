@@ -438,3 +438,36 @@ function recalculatePower(totalSampleSize, metricType, relativeMDE = 2, baseline
     const power = fixedPowerFraction(totalSampleSize, metricType, relativeMDE, baselineRate, cv, alpha);
     return power === null ? null : Math.round(power * 100);
 }
+
+// ln(n!) via the Lanczos log-gamma, for Fisher's exact test.
+function logFactorial(n) {
+    const x = n + 1;
+    const g = 7;
+    const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+        -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    let a = c[0];
+    const t = x - 1 + g + 0.5;
+    for (let i = 1; i < g + 2; i++) a += c[i] / (x - 1 + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x - 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+// Two-sided Fisher's exact p for a 2x2 table of conversions: test (events of
+// visitors) vs control. Used where the normal approximation has nothing to
+// stand on, e.g. a control with no conversions (no relative lift, no z).
+// Sums every table with the same margins that is no more likely than the
+// observed one. Null without usable counts.
+function fisherExactPValue(testEvents, testVisitors, controlEvents, controlVisitors) {
+    const a = Math.round(testEvents), c = Math.round(controlEvents);
+    const n1 = Math.round(testVisitors), n2 = Math.round(controlVisitors);
+    if (![a, c, n1, n2].every(Number.isFinite) || a < 0 || c < 0 || a > n1 || c > n2 || n1 <= 0 || n2 <= 0) return null;
+    const k = a + c, n = n1 + n2;
+    const base = logFactorial(n1) + logFactorial(n2) + logFactorial(k) + logFactorial(n - k) - logFactorial(n);
+    const logP = x => base - logFactorial(x) - logFactorial(n1 - x) - logFactorial(k - x) - logFactorial(n2 - k + x);
+    const observed = logP(a);
+    let p = 0;
+    for (let x = Math.max(0, k - n2); x <= Math.min(k, n1); x++) {
+        const lp = logP(x);
+        if (lp <= observed + 1e-7) p += Math.exp(lp);
+    }
+    return Math.min(1, p);
+}

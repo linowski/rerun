@@ -184,24 +184,18 @@ const AmplitudeMapper = {
         const summary = experiment.analysis?.summary || {};
         const exposed = Object.values(summary).reduce((sum, arm) => sum + (Number(arm?.num) || 0), 0);
         const active = experiment._activeUsers;
-        const rolloutText = rollout !== null ? ` Rollout: ${rollout}% of eligible users.` : '';
         if (exposed && active) {
             const share = Math.min(100, exposed / active * 100);
-            const { start, end } = this.testWindow(experiment);
             return {
                 traffic: share >= 10 ? Math.round(share) : Math.round(share * 10) / 10,
                 reachLabel: 'of active users',
-                reachNote: `${exposed.toLocaleString()} exposed of ${active.toLocaleString()} unique active users `
-                    + `between ${start} and ${end}.${rolloutText}`
+                reachNote: `${exposed.toLocaleString()} of ${active.toLocaleString()} total active users`
             };
         }
         return {
             traffic: rollout,
             reachLabel: 'rollout',
-            reachNote: 'Share of eligible users the experiment enrolled (its rollout'
-                + (experiment.targetSegments?.length ? ', within its target segments' : '')
-                + '), not of all site visitors'
-                + (experiment.analysis ? ' (no active-user count yet: Re-pull all fetches it).' : '.')
+            reachNote: experiment.analysis ? 'Rollout, not active users (Re-pull all to count them)' : 'Rollout, not active users'
         };
     },
 

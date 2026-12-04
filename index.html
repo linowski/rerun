@@ -5,22 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rerun - Experiments Dashboard</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=20260902">
-    <script src="stats-utils.js"></script>
-    <script src="sequential-design.js"></script>
-    <script src="look-schedule.js"></script>
-    <script src="always-valid-design.js"></script>
+    <link rel="stylesheet" href="styles.css?v=20261204v">
+    <script src="stats-utils.js?v=20261204v"></script>
+    <script src="sequential-design.js?v=20261204v"></script>
+    <script src="look-schedule.js?v=20261204v"></script>
+    <script src="always-valid-design.js?v=20261204v"></script>
     <!-- Compresses a scenario into the changeandmeasure power planner's share link (its own format) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
-    <script src="mappers/mapper-utils.js"></script>
-    <script src="mappers/resumable-results.js"></script>
-    <script src="mappers/growthbook-mapper.js"></script>
-    <script src="mappers/convert-mapper.js"></script>
-    <script src="mappers/eppo-mapper.js"></script>
-    <script src="mappers/absmartly-mapper.js"></script>
-    <script src="mappers/amplitude-mapper.js"></script>
-    <script src="mappers/posthog-mapper.js"></script>
-    <script src="mappers/convert-csv-mapper.js"></script>
+    <script src="mappers/mapper-utils.js?v=20261204v"></script>
+    <script src="mappers/resumable-results.js?v=20261204v"></script>
+    <script src="mappers/growthbook-mapper.js?v=20261204v"></script>
+    <script src="mappers/convert-mapper.js?v=20261204v"></script>
+    <script src="mappers/eppo-mapper.js?v=20261204v"></script>
+    <script src="mappers/absmartly-mapper.js?v=20261204v"></script>
+    <script src="mappers/amplitude-mapper.js?v=20261204v"></script>
+    <script src="mappers/posthog-mapper.js?v=20261204v"></script>
+    <script src="mappers/convert-csv-mapper.js?v=20261204v"></script>
 </head>
 <body>
     <div class="container">
@@ -273,6 +273,14 @@
                 </span>
                 <span class="tab-label">Export</span>
             </button>
+            <!-- Every test any scenario tab flags, ranked by rerun value (see rerunValue). -->
+            <button class="tab" data-tab="all">
+                <span class="tab-icon-wrap">
+                    <img src="images/iconAll.svg" data-default="images/iconAll.svg" data-selected="images/iconAll_Sel.svg" alt="All" class="tab-icon">
+                    <span class="tab-count-badge" data-count-for="all" style="display: none;">0</span>
+                </span>
+                <span class="tab-label">All</span>
+            </button>
             <button class="tab active" data-tab="almost-significant">
                 <span class="tab-icon-wrap">
                     <img src="images/iconAlmostSig.png" data-default="images/iconAlmostSig.png" data-selected="images/iconAlmostSig_Sel.png" alt="Almost Stat-Sig" class="tab-icon">
@@ -390,6 +398,10 @@
                          percentage: the "Not Shipped" pill (83px) plus room to
                          sit inside the lit signal box must fit at any width. -->
                     <col style="width: 108px;">
+                    <!-- Gain: one 20px figure, with "inverted" and (All tab) "In ~22
+                         weeks" under it; wide enough for that line, or it overflows
+                         and can't right-align. -->
+                    <col style="width: 116px;">
                     <!-- Widths here are set by the header labels, which do not
                          wrap: the two metric columns need ~10% to fit "Primary
                          metric" and "Secondary metric" plus their sort arrows. -->
@@ -404,8 +416,7 @@
                     <!-- Power: one badge plus its MDE label. -->
                     <col style="width: 88px;">
                     <col style="width: 7%;">
-                    <col style="width: 6%;">
-                    <col style="width: 7%;">
+                    <col style="width: 8%;">
                     <!-- Owner: wide enough for most names. -->
                     <col style="width: 8%;">
                 </colgroup>
@@ -416,6 +427,7 @@
                         <th class="sortable col-started" data-column="date" data-type="string">Started</th>
                         <th class="sortable col-method" data-column="method" data-type="string">Method</th>
                         <th class="sortable col-decision" data-column="decision" data-type="string">Decision</th>
+                        <th class="sortable col-gain" data-column="gain" data-type="number" data-tip="Anticipated gain: the lift a rerun can expect. The observed effect divided by its exaggeration ratio (low-powered tests overstate effects), losers inverted">Gain</th>
                         <th class="sortable col-metric" data-column="metric" data-type="number">Metric</th>
                         <th class="sortable col-metric-p" data-column="pvalue" data-type="number">P-val</th>
                         <th class="sortable col-secondary" data-column="secondary" data-type="string">Sec. Metric</th>
@@ -424,7 +436,6 @@
                         <th class="sortable col-power" data-column="power" data-type="number">Power</th>
                         <th class="sortable col-trigger" data-column="triggered" data-type="string">Trigger</th>
                         <th class="sortable col-reach" data-column="traffic" data-type="number">Reach</th>
-                        <th class="sortable col-iteration" data-column="iteration" data-type="number">Iteration</th>
                         <th class="sortable col-owner" data-column="owner" data-type="string">Owner</th>
                     </tr>
                 </thead>
@@ -504,18 +515,50 @@
         function withCalculatedStats(data) {
             const mde = getSelectedMde();
             const method = getPowerMethod();
-            return (Array.isArray(data) ? data : []).map(experiment => {
+            const experiments = Array.isArray(data) ? data : [];
+            return experiments.map(experiment => {
                 const baseRate = getExperimentBaseRate(experiment);
                 const calculated = calculateStatsForItem(experiment, baseRate, mde, method);
+                calculated.gain = anticipatedGain(calculated);
 
                 if (Array.isArray(experiment.additionalComparisons)) {
-                    calculated.additionalComparisons = experiment.additionalComparisons.map(comp =>
-                        calculateStatsForItem(comp, baseRate, mde, method, experiment)
-                    );
+                    calculated.additionalComparisons = experiment.additionalComparisons.map(comp => {
+                        const stats = calculateStatsForItem(comp, baseRate, mde, method, experiment);
+                        return { ...stats, gain: anticipatedGain(stats) };
+                    });
                 }
 
                 return calculated;
             });
+        }
+
+        // The lift a rerun can expect: the observed effect divided by its
+        // exaggeration ratio (Type M, Gelman & Carlin) at the test's power in
+        // the Power column (at the MDE input, under the chosen Method).
+        // Underpowered tests exaggerate most, so shrink most. A loser is
+        // inverted: undoing it is the gain. Null when there's no power.
+        function anticipatedGain(stats) {
+            const effect = Number(stats.primaryMetric);
+            if (!Number.isFinite(effect) || stats.power == null) return null;
+            // The column rounds to whole percents; 100% would put z_β at infinity.
+            const power = Math.min(stats.power, 99.9) / 100;
+            // Power at or under alpha: no signal to speak of, so no gain.
+            const ratio = (power > 0 ? typeM(power, getSelectedAlpha()) : null) ?? Infinity;
+            return { value: Math.abs(effect) / ratio, ratio, power, inverted: effect < 0, effect };
+        }
+
+        function renderGainCell(d) {
+            const g = d.gain;
+            if (!g) return `<td class="col-gain"><div class="gain-container" data-estimate=""><span class="gain-value"></span></div></td>`;
+            const value = `${g.value.toFixed(1)}%`;
+            const ratio = g.ratio > 20 ? '>20' : g.ratio.toFixed(1);
+            const signed = (g.effect > 0 ? '+' : '') + g.effect.toFixed(1) + '%';
+            const tip = `${signed} observed ÷ ${ratio} exaggeration${g.inverted ? ', inverted' : ''}`
+                + `\n(${Math.round(g.power * 100)}% power at a ${getSelectedMde()}% MDE)`;
+            return `<td class="col-gain"><div class="gain-container" data-tip="${escapeAttr(tip)}" data-estimate="${Math.max(0.1, Math.round(g.value * 10) / 10)}">
+                <span class="gain-value">${value}</span>
+                ${g.inverted ? '<span class="gain-label">inverted</span>' : ''}
+            </div></td>`;
         }
 
         // Fixed-horizon: classic power at the pre-set sample size, plain
@@ -589,7 +632,7 @@
             // (Amplitude, for one). A platform's reported p is used as it
             // comes: it carries its own correction, or none.
             const arms = 1 + ((parent || item).additionalComparisons?.length || 0);
-            const pvalueFor = (reportedP, metricType, effect, hyp, cv, rate, reportedCorrection, reportedUncorrected) => {
+            const pvalueFor = (reportedP, metricType, effect, hyp, cv, rate, reportedCorrection, reportedUncorrected, metricArms) => {
                 const twoSided = hyp === 'two-sided';
                 const reported = method === 'reported' && isPValue(reportedP);
                 // A known-sequential platform's two-sided p is already
@@ -610,17 +653,22 @@
                         ? recalculateSequentialPValue(sampleFor(item), metricType, effect, rate, cv, sequential)
                         : recalculatePValue(sampleFor(item), metricType, effect, rate, cv))
                     : hypothesisPValue(recalculatePValue(sampleFor(item), metricType, effect, rate, cv), effect, hyp, niMargin, sequential);
-                const value = raw == null || arms < 2 ? raw : Math.min(1, raw * arms);
-                return { value, estimated: method === 'reported', correction: arms > 1 && raw != null ? arms : null,
-                    uncorrected: arms > 1 ? raw : null, byPlatform: false };
+                // A control with no conversions has no relative lift or z;
+                // its counts still give Fisher's exact p (two-sided only).
+                const zero = raw == null && twoSided ? zeroControlArms(metricArms) : null;
+                const fromCounts = zero ? fisherExactPValue(zero.test.events, zero.test.visitors, zero.control.events, zero.control.visitors) : null;
+                const base = raw ?? fromCounts;
+                const value = base == null || arms < 2 ? base : Math.min(1, base * arms);
+                return { value, estimated: method === 'reported' || fromCounts != null, correction: arms > 1 && base != null ? arms : null,
+                    uncorrected: arms > 1 ? base : null, byPlatform: false, fisher: fromCounts != null };
             };
             const primary = pvalueFor(item.pvalue, item.primaryMetricType, item.primaryMetric, hypothesis, primaryCV, baseRate,
-                item.pvalueCorrection, item.pvalueUncorrected);
+                item.pvalueCorrection, item.pvalueUncorrected, item.primaryArms);
             // A binary secondary uses its own control rate when the mapper
             // gives one, else the primary's (the only rate known).
             const secondaryRate = item.secondaryBaseRate ?? parent?.secondaryBaseRate ?? baseRate;
             const secondary = pvalueFor(item.secondaryPvalue, item.secondaryMetricType, item.secondaryMetric, 'two-sided',
-                secondaryCV, secondaryRate);
+                secondaryCV, secondaryRate, null, null, item.secondaryArms);
             return {
                 ...item,
                 testMethod: recordedMethod,
@@ -631,6 +679,8 @@
                 sequentialLens: sequential,
                 powerPeeks: sequential === 'msprt' ? (runDays || null) : null,
                 pvalue: primary.value,
+                pvalueMissingReason: primary.fisher ? FISHER_NOTE : item.pvalueMissingReason,
+                secondaryPvalueMissingReason: secondary.fisher ? FISHER_NOTE : item.secondaryPvalueMissingReason,
                 pvalueEstimated: primary.estimated && primary.value != null,
                 pvalueCorrectionInfo: primary.correction ? primary : null,
                 secondaryPvalue: secondary.value,
@@ -725,14 +775,6 @@
         // Placeholder shown in a cell that has no value to display.
         function emptyCell() {
             return '<span class="cell-empty"></span>';
-        }
-
-        // Render N small dots for the iteration count. Defaults to none (dash).
-        function renderIterationDots(iteration) {
-            const n = Number(iteration) || 0;
-            if (n <= 0) return emptyCell();
-            const dots = Array.from({ length: n }, () => '<span class="iteration-dot"></span>').join('');
-            return `<span class="iteration-dots" data-tip="Iteration ${n}">${dots}</span>`;
         }
 
         // Icon + label for each canonical trigger type.
@@ -887,8 +929,34 @@
         }
 
         // Compute metric display properties from raw values
-        function metricProps(value, label) {
+        // A metric whose control had no conversions: no relative lift can be
+        // worked out, but the arm counts are there. Returns the arms, else null.
+        function zeroControlArms(arms) {
+            const t = arms?.test, c = arms?.control;
+            return t && c && Number(c.events) === 0 && c.visitors > 0 && t.visitors > 0 && t.events != null ? arms : null;
+        }
+        const FISHER_NOTE = 'Fisher’s exact, from the counts (control had no conversions)';
+
+        // With no relative lift because the control had no conversions, the
+        // absolute difference in rate shows instead: "+0.5% abs".
+        function absoluteDiffProps(arms, label) {
+            const zero = zeroControlArms(arms);
+            if (!zero) return null;
+            const diff = zero.test.events / zero.test.visitors * 100;
+            const cls = diff > 0 ? 'metric-positive' : '';
+            const shown = diff >= 1 ? diff.toFixed(1) : diff.toFixed(2);
+            return {
+                cls, sign: diff > 0 ? '+' : '', labelDisplay: label || '',
+                valueDisplay: `<span data-tip="${escapeAttr('Control had no conversions: absolute difference, no relative lift.')}">${diff > 0 ? '+' : ''}${shown}% abs</span>`
+            };
+        }
+
+        function metricProps(value, label, arms = null) {
             const hasValue = value !== null && value !== undefined && value !== '' && !isNaN(Number(value));
+            if (!hasValue) {
+                const abs = absoluteDiffProps(arms, label);
+                if (abs) return abs;
+            }
             // Zero is neither a win nor a loss: no sign and no colour, so it
             // also never reads as "positive" to the tab rules that check the sign.
             const n = Number(value);
@@ -967,21 +1035,22 @@
             const alpha = getSelectedAlpha();
             const color = sensitivityColor(pvalueStrength(pvalue, alpha));
             const hypothesis = d?.hypothesis && d.hypothesis !== 'two-sided' ? d.hypothesis : null;
-            const marginSource = d?.niMargin > 0 ? 'the test’s own margin' : 'the MDE input';
             const tips = [
-                hypothesis === 'non-inferiority'
-                    ? `Non-inferiority: one-sided test that the effect is better than −${d.niMarginUsed}% (margin from ${marginSource}).`
-                    : hypothesis === 'superiority' ? 'Superiority: one-sided test that the effect is above 0.' : '',
-                estimated && missingReason ? missingReason : '',
-                estimated ? 'Estimated: the platform reported no p-value here, so it’s recalculated from the lift, sample size and baseline rate.' : '',
+                hypothesis === 'non-inferiority' ? `One-sided: better than −${d.niMarginUsed}%`
+                    : hypothesis === 'superiority' ? 'One-sided: above 0' : '',
+                estimated ? `Estimated: ${missingReason || 'the platform gave none'}` : '',
                 correction
-                    ? `Bonferroni-corrected${correction.byPlatform ? ' by the platform' : ''}: `
+                    ? `Bonferroni${correction.byPlatform ? ' (platform)' : ''}: `
                         + (correction.uncorrected != null ? `${formatPValue(correction.uncorrected)} × ` : '× ')
-                        + `${correction.correction} comparisons with control${pvalue >= 1 ? ', capped at 1' : ''}.`
+                        + `${correction.correction}${pvalue >= 1 ? ', capped at 1' : ''}`
                     : ''
-            ].filter(Boolean).join(' ');
+            ].filter(Boolean).join('\n');
             const tip = tips ? ` data-tip="${escapeAttr(tips)}"` : '';
-            const badge = estimated
+            // The secondary metric's p is plain text, not a pill: the primary's
+            // carries the decision, so it alone gets the coloured badge.
+            const badge = colClass === 'col-secondary-p'
+                ? `<span class="pvalue-text pvalue-plain${pvalue < alpha ? ' pvalue-plain-sig' : ''}"${tip}>`
+                : estimated
                 ? `<span class="pvalue-text pvalue-badge pvalue-badge-est" style="color: ${color}; border-color: ${color}"${tip}>`
                 : `<span class="pvalue-text pvalue-badge" style="background-color: ${color}"${tip}>`;
             // As reported, a platform p-value from a CUPED analysis says so:
@@ -990,7 +1059,8 @@
             const cupedNote = d?.cuped === true && !estimated && getPowerMethod() === 'reported'
                 ? `<span class="pvalue-note" data-tip="${escapeAttr('CUPED: the platform reduced variance using each user’s pre-experiment data, which narrows the error bars. Fixed horizon and Sequential recalculate from summary numbers and cannot apply it, so they read stricter for this test.')}">CUPED</span>`
                 : '';
-            return `<td class="${colClass} pvalue">${badge}${formatPValueHtml(pvalue)}</span>${cupedNote}</td>`;
+            const estimatedNote = estimated ? '<span class="pvalue-note">estimated</span>' : '';
+            return `<td class="${colClass} pvalue">${badge}${formatPValueHtml(pvalue)}</span>${cupedNote}${estimatedNote}</td>`;
         }
 
         // A run shorter than the 1-2 full weeks platforms advise: under 7 days
@@ -1092,10 +1162,11 @@
         }
 
         function renderMetricCells(d) {
-            const pm = metricProps(d.primaryMetric, d.primaryMetricLabel);
-            const sm = metricProps(d.secondaryMetric, d.secondaryMetricLabel);
+            const pm = metricProps(d.primaryMetric, d.primaryMetricLabel, d.primaryArms);
+            const sm = metricProps(d.secondaryMetric, d.secondaryMetricLabel, d.secondaryArms);
 
             return `
+                ${renderGainCell(d)}
                 <td class="col-metric">
                     <div class="metric-container ${pm.cls}">
                         <span class="${pm.cls}">${pm.valueDisplay}</span>
@@ -1238,6 +1309,7 @@
                 case 'method': value = viewRow.kind === 'sub' ? '' : (TEST_METHOD_ICONS[item.testMethod]?.label || ''); break;
                 case 'decision': value = item.decision || ''; break;
                 case 'change': value = item.change || ''; break;
+                case 'gain': value = item.gain?.value ?? -1; break;
                 case 'metric': value = item.primaryMetric; break;
                 case 'pvalue': value = item.pvalue; break;
                 case 'secondary': value = secondaryDataAttr(item); break;
@@ -1246,8 +1318,8 @@
                 case 'power': value = item.power; break;
                 case 'triggered': value = viewRow.kind === 'sub' ? '' : triggerSortKey(item.triggered); break;
                 case 'traffic': value = viewRow.kind === 'sub' ? '' : item.traffic; break;
-                case 'iteration': value = viewRow.kind === 'sub' ? 0 : (item.iterations || 0); break;
                 case 'owner': value = viewRow.kind === 'sub' ? '' : (item.owner || ''); break;
+                case 'rerunValue': value = rerunValueScores.get(viewRow.selectionKey) ?? -1; break;
                 default: value = item[column];
             }
             if (type === 'number') {
@@ -1498,6 +1570,16 @@
                 title: 'Export',
                 subtitle: 'Your rerun list, ready to share.'
             },
+            // Every test any scenario flags, in one list ranked by rerun value
+            // (rerunValue). Its rule is theirs, with their live thresholds.
+            all: {
+                title: 'All Rerun Candidates',
+                subtitle: 'Every test a scenario tab flags, ranked by rerun value.',
+                countSubtitle: (matchCount, totalCount) =>
+                    `${matchCount} out of ${totalCount} experiments flagged by a scenario, ranked by rerun value.`,
+                sortColumn: 'rerunValue',
+                matches: values => SCENARIO_TABS.some(id => TAB_CONFIG[id].matches(values, TAB_CONFIG[id].params || {}))
+            },
             'almost-significant': {
                 title: 'Your "Almost" Stat-Sig Tests',
                 subtitle: 'Likely worth replicating and running with more power.',
@@ -1688,7 +1770,41 @@
 
         // Tabs with no rule of their own yet: what each will do, on the rule
         // row (#placeholderPanel).
+        // The scenario tabs with a rule of their own, which the All tab unites.
+        const SCENARIO_TABS = ['almost-significant', 'lemon', 'big-losers', 'false-pos', 'false-neg'];
+
+        function scenariosFlagging(viewRow) {
+            return SCENARIO_TABS.filter(id => rowMatchesTab(viewRow, id));
+        }
+
+        // A rerun's expected worth, for the All tab's order: its anticipated
+        // gain (the observed lift ÷ its exaggeration ratio, losers inverted;
+        // see anticipatedGain) times the traffic it would reach, discounted
+        // when a rerun to confirm it can't finish in ~6 weeks. Null when it
+        // can't be sized (no dates, rate or spread).
+        function rerunValue(viewRow) {
+            const item = viewRow.item;
+            const experiment = viewRow.experiment || item;
+            const gain = item.gain?.value;
+            const perDay = samplePerDay(experiment);
+            if (!(gain > 0) || !perDay) return null;
+            // The run time of the plan the row's panel shows (its draft's, if
+            // opened or edited; else the recommendation), so the two agree.
+            const entryKey = draftEntryKey(viewRow.selectionKey);
+            const saved = detailFor(entryKey).powerPlan;
+            const plan = powerPlanState.get(entryKey)
+                || (saved ? { ...saved, recommended: false } : recommendPowerPlan(viewRow.selectionKey, entryKey));
+            const days = planRunDays(viewRow.selectionKey, plan, entryKey).days || null;
+            const feasible = days ? Math.min(1, POWER_PLAN_GOOD_DAYS / days) : 0.02;
+            const target = editedPlanTarget(entryKey) ?? gain;
+            return { score: target * perDay * feasible, gain: target, perDay, days, plan };
+        }
+
+        // Scores for the current sort, by selection key (filled per sort).
+        let rerunValueScores = new Map();
+
         const PLACEHOLDER_TAB_TEXT = {
+            all: 'Every flagged test, ranked by gain × traffic.',
             segments: 'Coming soon: segments that reacted differently, worth a rerun of their own.',
             patterns: 'Coming soon: tests that share a change, compared and meta-analyzed together.',
             custom: 'Coming soon: your own rules for which tests to highlight.'
@@ -2659,6 +2775,7 @@
         // Full-colour ("_Sel") variants: on the Rerun tab these replace the rerun
         // button in the first column, so the row shows where it came from.
         const TAB_ORIGIN_ICON = {
+            all: 'images/iconAll_Sel.svg',
             'almost-significant': 'images/iconAlmostSig_Sel.png',
             lemon: 'images/iconLemon_Sel.png',
             'big-losers': 'images/iconNeg_Sel.png',
@@ -2674,6 +2791,7 @@
         // Stat-Sig Tests" reads oddly as "From: ..."; "Almost Stat-Sig"
         // matches what the tab itself says).
         const TAB_SHORT_LABEL = {
+            all: 'All',
             'almost-significant': 'Almost Stat-Sig',
             lemon: 'Squeeze The Lemon',
             'big-losers': 'Promising Losers',
@@ -2837,6 +2955,38 @@
             applyRerunButtonTip(row, state);
             // Entries on the Rerun tab are already where the link would go.
             renderRerunReferenceStrip(row, state);
+            applyPlanToGain(row, state.instanceId || state.openEntryId || draftEntryKey(row.dataset.selectionKey));
+        }
+
+        // The plan's lift once any of it was edited away from the recommendation, on
+        // the primary metric (a non-inferiority margin is another thing): the
+        // rerun's target, which the Gain column then shows. Null otherwise.
+        function editedPlanTarget(entryKey) {
+            const live = powerPlanState.get(entryKey);
+            const plan = live ? (live.recommended ? null : live) : detailFor(entryKey).powerPlan;
+            return plan && plan.metric === 'primary' && plan.hypothesis !== 'non-inferiority' && plan.mde > 0 ? plan.mde : null;
+        }
+
+        // Gain and the plan's % change are one number: the estimate by default,
+        // the plan's once edited (in a black pill; the plan's Reset undoes it).
+        function applyPlanToGain(row, entryKey) {
+            const box = row.querySelector('.gain-container');
+            if (!box) return;
+            const value = box.querySelector('.gain-value');
+            const estimate = parseFloat(box.dataset.estimate);
+            // Any edit to the plan (power, method, α too) makes it yours.
+            const target = editedPlanTarget(entryKey);
+            const edited = target != null;
+            if (box.dataset.estimateTip === undefined) box.dataset.estimateTip = box.dataset.tip || '';
+            value.textContent = edited ? `${target}%` : (estimate > 0 ? `${estimate.toFixed(1)}%` : '');
+            box.classList.toggle('is-edited', edited);
+            if (edited) {
+                box.dataset.tip = `Your plan's target${estimate > 0 ? ` (estimate ${estimate.toFixed(1)}%)` : ''}.\nReset in the plan to go back.`;
+            } else if (box.dataset.estimateTip) {
+                box.dataset.tip = box.dataset.estimateTip;
+            } else {
+                delete box.dataset.tip;
+            }
         }
 
         // "Reruns: [icon] [icon]" on its own line under the experiment id, one
@@ -3004,7 +3154,7 @@
                 secondaryPvalue: item.secondaryPvalue,
                 triggered: triggerSortKey(item.triggered),
                 traffic: item.traffic,
-                iteration: item.iterations || 0,
+                gain: item.gain?.value,
                 owner: item.owner || '',
                 ...overrides
             };
@@ -3031,7 +3181,6 @@
                 return `
                 <td class="col-trigger triggered">${emptyCell()}</td>
                 <td class="col-reach">${emptyCell()}</td>
-                <td class="col-iteration">${emptyCell()}</td>
                 <td class="col-owner">${emptyCell()}</td>`;
             }
             // A name read from an email (Amplitude) keeps the email in its tooltip.
@@ -3041,11 +3190,13 @@
                 ? `<a href="#" class="owner-link"${ownerTip}>${escapeHtml(item.owner)}</a>`
                 : emptyCell();
             const reach = displayValue(item.traffic, '%');
-            // What the % is out of: "of traffic" unless the mapper says
-            // (e.g. PostHog's "of site visitors", or "rollout" when only the
-            // flag's rollout is known), with its working in the tooltip.
+            // Just the % under the bar. What it's out of ("of traffic" unless
+            // the mapper says, e.g. PostHog's "of visitors", or "rollout" when
+            // only the flag's rollout is known) and the counts go in the
+            // tooltip: the mapper's note, else the label.
             const reachLabel = item.reachLabel || 'of traffic';
-            const reachTip = item.reachNote ? ` data-tip="${escapeAttr(item.reachNote)}"` : '';
+            const reachTipText = item.reachNote || (reach ? `${reach} ${reachLabel}` : '');
+            const reachTip = reachTipText ? ` data-tip="${escapeAttr(reachTipText)}"` : '';
             return `
                 <td class="col-trigger triggered">${renderTriggerIcons(item.triggered)}</td>
                 <td class="col-reach">
@@ -3053,10 +3204,9 @@
                         <div class="traffic-bar-wrapper">
                             <div class="traffic-bar${trafficBarClass(item.traffic)}" style="width: ${item.traffic || 0}%; opacity: ${trafficOpacity(item.traffic)};"></div>
                         </div>
-                        <span class="traffic-subtitle">${reach ? `${reach} ${reachLabel}` : ''}</span>
+                        <span class="traffic-subtitle">${reach || ''}</span>
                     </div>
                 </td>
-                <td class="col-iteration">${renderIterationDots(item.iterations)}</td>
                 <td class="col-owner">${ownerHTML}</td>`;
         }
 
@@ -3195,7 +3345,6 @@
                 experimentId: '',
                 triggered: '',
                 traffic: '',
-                iteration: '',
                 owner: '',
                 selectionKey: comparisonSelectionKey(experiment, comparison)
             });
@@ -3267,6 +3416,9 @@
         // floats families containing a highlighted row to the top.
         function sortViewRows(rows, tabType) {
             const { mode } = currentSort;
+            if (currentSort.column === 'rerunValue') {
+                rerunValueScores = new Map(rows.map(r => [r.selectionKey, rerunValue(r)?.score ?? -1]));
+            }
             const kept = new Set(rows);
             const parents = rows.filter(r => r.kind === 'parent');
 
@@ -3376,7 +3528,8 @@
         ];
 
         const SORT_COLUMN_TYPES = (() => {
-            const types = {};
+            // rerunValue has no column: it's the All tab's own order.
+            const types = { rerunValue: 'number' };
             document.querySelectorAll('th.sortable').forEach(th => {
                 types[th.dataset.column] = th.dataset.type || 'string';
             });
@@ -3585,6 +3738,7 @@
                 const matches = tabType === 'rerun' ? !!viewRow.instanceId : rowMatchesTab(viewRow, tabType);
                 if (!matches) return;
                 row.classList.add('highlighted-row');
+                if (tabType === 'all') addRerunValueLine(row, viewRow);
 
                 const item = viewRow.item;
                 if (config.signals) {
@@ -3599,6 +3753,30 @@
                     });
                 }
             });
+        }
+
+        // On the All tab: the scenarios that flagged the test, stacked under
+        // its rerun button (like the origin badge elsewhere), and how long a
+        // rerun needs to confirm its gain, under the Gain figure.
+        function addRerunValueLine(row, viewRow) {
+            row.querySelectorAll('.rerun-row-flags, .gain-rerun').forEach(node => node.remove());
+            const controls = row.querySelector('.row-controls');
+            const flags = scenariosFlagging(viewRow);
+            if (controls && flags.length) {
+                const anchor = controls.querySelector('.rerun-row-origin') || controls.querySelector('.rerun-row-btn');
+                anchor?.after(el('div', { class: 'rerun-row-flags' }, flags.map(id => el('img', {
+                    class: 'rerun-row-flag', src: TAB_ORIGIN_ICON[id], alt: TAB_SHORT_LABEL[id], 'data-tip': TAB_SHORT_LABEL[id]
+                }))));
+            }
+            const value = rerunValue(viewRow);
+            const gainBox = row.querySelector('.gain-container');
+            if (!value || !gainBox) return;
+            const tip = `The rerun's power plan: ${planUpTo(value.plan).toLowerCase()}${value.days ? formatRunLength(value.days) : 'over 10 years'} to catch a ${value.plan.mde}% change.`
+                + `\nRanked by gain × traffic per day${value.days > POWER_PLAN_GOOD_DAYS ? ', discounted past 6 weeks' : ''}.`;
+            gainBox.appendChild(el('span', {
+                class: 'gain-rerun', 'data-tip': tip,
+                textContent: `In ${value.days ? formatRunLength(value.days).split(' (')[0] : '10+ years'}`
+            }));
         }
 
         function goToPage(page) {
@@ -5229,6 +5407,8 @@
             // on the Don't Rerun tab, the scenario it was declined from).
             const activeTab = getActiveTabType() === 'declined'
                 ? (declinedReruns.get(key)?.origin || 'rerun')
+                : getActiveTabType() === 'all'
+                ? ((row => row && scenariosFlagging(row)[0])(view.rows.find(r => r.selectionKey === key)) || 'all')
                 : getActiveTabType();
             const draftKey = draftEntryKey(key);
             if (activeTab !== 'rerun') {
@@ -5798,6 +5978,8 @@
                     el('span', { class: 'rerun-plan-settings' })
                 ]),
                 el('div', { class: 'rerun-plan-outcome' }, [
+                    // The planned effect first, the bar's opening segment.
+                    el('strong', { class: 'rerun-plan-effect' }),
                     el('strong', { class: 'rerun-plan-result' }),
                     el('span', { class: 'rerun-plan-hint' }),
                     el('span', { class: 'rerun-plan-actions' }, [
@@ -6484,21 +6666,70 @@ ${rerunExportCss()}
         // one-sided at the full α. Non-inferiority is sized on its margin,
         // assuming the true effect is flat.
         const POWER_PLAN_HYPOTHESES = {
-            'two-sided': { label: 'better or worse', before: 'to catch a', after: 'change' },
-            superiority: { label: 'better', before: 'to catch a', after: 'lift' },
-            'non-inferiority': { label: 'not worse', before: 'within a', after: 'margin' }
+            'two-sided': { label: 'better or worse', after: 'change' },
+            superiority: { label: 'better only', after: 'lift' },
+            'non-inferiority': { label: 'not worse', after: 'margin' }
         };
+
+        // The plan sentence leads with the % change (the row's Gain):
+        //   Detect a [5]% relative change in [Signups] (2.4% base rate) for
+        //   [better or worse] with a [Fixed-horizon] test at [80]% power and α [0.05]
+        // Non-inferiority is about the metric, not a change to catch:
+        //   Show [Signups] (2.4% base rate) is [not worse] than −[2]% with a ...
+        const PLAN_SENTENCE_TAIL = ['withA', 'method', 'tail'];
+        const PLAN_SENTENCE_ORDER = {
+            change: ['lead', 'mde', 'after', 'metric', 'base', 'joiner', 'hypothesis', ...PLAN_SENTENCE_TAIL],
+            margin: ['lead', 'metric', 'base', 'joiner', 'hypothesis', 'than', 'mde', ...PLAN_SENTENCE_TAIL]
+        };
+
+        // A dropdown as wide as the option chosen, not its longest one (which
+        // would push the plan sentence onto two lines). Measured in its own font.
+        const fitCanvas = document.createElement('canvas').getContext('2d');
+        function fitSelectToChoice(select) {
+            const style = getComputedStyle(select);
+            if (!style.fontSize) return;
+            fitCanvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const label = select.selectedOptions[0]?.textContent || '';
+            const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+            select.style.width = `${Math.ceil(fitCanvas.measureText(label).width + pad + 2)}px`;
+        }
+
+        // Puts the sentence's parts in order for the hypothesis, moving them
+        // only when the order changes (so a field being typed in keeps focus).
+        function arrangePlanSentence(planEl, hypothesis) {
+            const sentence = planEl.querySelector('.rerun-plan-sentence');
+            if (!sentence) return;
+            const margin = hypothesis === 'non-inferiority';
+            const part = name => sentence.querySelector(`:scope > [data-part="${name}"]`);
+            part('lead').textContent = margin ? 'Show' : 'Detect a';
+            part('after').textContent = hypothesis === 'superiority' ? 'relative lift in' : 'relative change in';
+            part('joiner').textContent = margin ? 'is' : 'for';
+            const order = margin ? 'margin' : 'change';
+            if (sentence.dataset.order === order) return;
+            sentence.dataset.order = order;
+            const shown = PLAN_SENTENCE_ORDER[order];
+            sentence.querySelectorAll(':scope > [data-part]').forEach(node => { node.hidden = !shown.includes(node.dataset.part); });
+            sentence.replaceChildren(...shown.map(part), ...[...sentence.children].filter(n => n.hidden));
+        }
         function recommendPowerPlan(selectionKey, entryKey = null) {
             const alpha = getSelectedAlpha();
             const { experiment, item } = powerPlanSubject(selectionKey);
             // The test's own hypothesis (Rerun's 2-TAIL / SUPERIORITY / NON-INF).
             const hypothesis = POWER_PLAN_HYPOTHESES[item?.hypothesis || experiment?.hypothesis] ? (item?.hypothesis || experiment?.hypothesis) : 'two-sided';
+            const roundDown = x => x >= 1 ? Math.floor(x) : Math.max(0.1, Math.floor(x * 10) / 10);
+            // Sized on the anticipated gain, as the Gain column shows it (one
+            // decimal, so the two match): a rerun is there to confirm the effect
+            // that's likely real, so the run time it gives is the verdict
+            // ("~5 years" says a rerun can't settle it at this traffic).
+            const gain = (item || experiment)?.gain?.value;
+            if (hypothesis !== 'non-inferiority' && gain > 0) {
+                return { method: 'fixed', hypothesis, metric: 'primary', mde: Math.max(0.1, Math.round(gain * 10) / 10), alpha, power: POWER_PLAN_TARGET, recommended: true };
+            }
+            // No gain (no power figure), or a non-inferiority margin: per
+            // metric, the smallest step that fits in ~6 weeks, never a larger
+            // lift than the test measured on that metric (a margin isn't capped).
             const metrics = ['primary'];
             if (experiment && (item.secondaryMetricType || experiment.secondaryMetricType)) metrics.push('secondary');
-            // Per metric: the smallest step that fits in ~6 weeks, but never a
-            // larger lift than the test itself measured on that metric (a rerun
-            // sized for 15% can't confirm a +4.4%). A margin (non-inferiority)
-            // isn't capped by the effect.
             const plans = metrics.map(metric => {
                 const step = POWER_PLAN_MDE_STEPS.find(mde =>
                     (planRunDays(selectionKey, { method: 'fixed', hypothesis, metric, mde, alpha }, entryKey).days ?? Infinity) <= POWER_PLAN_GOOD_DAYS);
@@ -6508,7 +6739,7 @@ ${rerunExportCss()}
                 let mde = step ?? POWER_PLAN_MDE_STEPS[POWER_PLAN_MDE_STEPS.length - 1];
                 // Rounded down to a whole percent (4.44 -> 4); under 1%, to a tenth.
                 if (hypothesis !== 'non-inferiority' && observed > 0 && observed < mde) {
-                    mde = observed >= 1 ? Math.floor(observed) : Math.max(0.1, Math.floor(observed * 10) / 10);
+                    mde = roundDown(observed);
                 }
                 const days = planRunDays(selectionKey, { method: 'fixed', hypothesis, metric, mde, alpha }, entryKey).days ?? Infinity;
                 return { metric, mde, days };
@@ -6617,7 +6848,7 @@ ${rerunExportCss()}
             if (result.type === 'binary') {
                 return {
                     text: `Base rate ${formatPlanNumber(result.base)}%${pooledText}`,
-                    inline: `at ${formatPlanNumber(result.base)}%`,
+                    inline: `(${formatPlanNumber(result.base)}% base rate)`,
                     tip: `The base rate the plan is sized on: the control’s conversion rate. ${counts}`.trim()
                 };
             }
@@ -6626,7 +6857,7 @@ ${rerunExportCss()}
             return {
                 text: [mean != null ? `Control ${formatPlanNumber(mean)} per visitor` : 'Mean metric', spread].filter(Boolean).join(', ') + pooledText,
                 // The spread is in the tooltip, keeping the sentence to one line.
-                inline: mean != null ? `at ${formatPlanNumber(mean)} per visitor` : (spread ? `(${spread})` : ''),
+                inline: mean != null ? `(averaging ${formatPlanNumber(mean)} per visitor)` : (spread ? `(${spread})` : ''),
                 tip: `A mean metric (events per visitor), sized on its spread: the control’s SD is ${formatPlanNumber(result.cv)}× its mean. ${counts}`.trim()
             };
         }
@@ -6684,10 +6915,40 @@ ${rerunExportCss()}
             return plan.method === 'fixed' ? '' : 'Up to ';
         }
 
+        // "Full weeks" (a checkbox by each plan's links, kept in localStorage):
+        // runs round up to whole weekly cycles, since weekday and weekend
+        // visitors differ. Off: the days the sample needs.
+        const PLAN_FULL_WEEKS_KEY = 'rerun_plan_full_weeks';
+        let planFullWeeks = localStorage.getItem(PLAN_FULL_WEEKS_KEY) === '1';
+
         function formatRunLength(days) {
-            if (days < 7) return `1 week (the sample needs ${days} day${days === 1 ? '' : 's'}; run a full weekly cycle)`;
-            if (days > 365) return `~${(days / 365).toFixed(1)} years (${days.toLocaleString('en-US')} days)`;
-            return days < 14 ? `${days} days` : `~${Math.round(days / 7)} weeks (${days} days)`;
+            const needs = days;
+            if (planFullWeeks && days < 3650) days = Math.ceil(days / 7) * 7;
+            const note = days !== needs ? `; the sample needs ${needs}` : '';
+            if (days > 365) return `~${(days / 365).toFixed(1)} years (${days.toLocaleString('en-US')} days${note})`;
+            if (days === 7 && note) return `1 week (7 days${note})`;
+            if (days < 14) return note ? `${days} days (the sample needs ${needs})` : `${days} day${days === 1 ? '' : 's'}`;
+            return `~${Math.round(days / 7)} weeks (${days} days${note})`;
+        }
+
+        function setPlanFullWeeks(on) {
+            planFullWeeks = on;
+            localStorage.setItem(PLAN_FULL_WEEKS_KEY, on ? '1' : '0');
+            document.querySelectorAll('.rerun-plan-weeks input').forEach(box => { box.checked = on; });
+            document.querySelectorAll('.rerun-plan').forEach(planEl => refreshPowerPlan(planEl));
+            tableBody.querySelectorAll('tr[data-selection-key]').forEach(row => {
+                const viewRow = getActiveTabType() === 'all' && !row.dataset.instanceId && row.classList.contains('highlighted-row')
+                    && view.rows.find(v => v.selectionKey === row.dataset.selectionKey);
+                if (viewRow) addRerunValueLine(row, viewRow);
+            });
+        }
+
+        function planFullWeeksToggle() {
+            const box = el('input', { type: 'checkbox' });
+            box.checked = planFullWeeks;
+            box.addEventListener('change', () => setPlanFullWeeks(box.checked));
+            return el('label', { class: 'rerun-plan-weeks', 'data-tip': 'Round runs up to whole weeks: weekday and weekend visitors differ' },
+                [box, el('span', { textContent: 'Full weeks' })]);
         }
 
         // The same scenario in the changeandmeasure planner (its share-link
@@ -6736,8 +6997,8 @@ ${rerunExportCss()}
             const { entryKey, selectionKey } = planEl.dataset;
             const plan = powerPlanStateFor(entryKey, selectionKey);
             const result = planRunDays(selectionKey, plan, entryKey);
-            // "Recommended plan" until the plan is edited, then "Power plan".
-            planEl.querySelector('.rerun-plan-label').textContent = plan.recommended ? 'Recommended plan' : 'Power plan';
+            // Just "Plan": the % change field's pill and Reset say if it was edited.
+            planEl.querySelector('.rerun-plan-label').textContent = 'Plan';
             const out = planEl.querySelector('.rerun-plan-result');
             // The pill on a line of its own; the hint and links below it.
             if (!out.nextElementSibling?.classList.contains('rerun-plan-risks')) {
@@ -6755,7 +7016,11 @@ ${rerunExportCss()}
                 class: 'rerun-plan-ship',
                 'data-tip': rule.sentence + '\n\n' + rule.tip
             }, [el('span', { class: 'rerun-plan-head', textContent: rule.head }),
-                rule.detail ? el('span', { class: 'rerun-plan-detail', textContent: rule.detail }) : null].filter(Boolean))] : [];
+                // "if lift > +2.1%", then its p a size down: "· p < 0.05".
+                rule.detail ? el('span', { class: 'rerun-plan-detail' }, [
+                    el('span', { textContent: rule.detail.split(' · ')[0] }),
+                    rule.detail.includes(' · ') ? el('span', { class: 'rerun-plan-detail-p', textContent: ` · ${rule.detail.split(' · ').slice(1).join(' · ')}` }) : null
+                ].filter(Boolean)) : null].filter(Boolean))] : [];
             risksEl.replaceChildren(...ruleSegment, ...(risks || []).map(r =>
                 el('span', { class: 'rerun-plan-risk' + (r.level ? ` is-${r.level}` : ''), 'data-tip': r.tip }, (r.valueFirst
                     ? [el('strong', { class: 'rerun-plan-risk-value', textContent: r.value }), el('span', { textContent: r.label })]
@@ -6789,16 +7054,29 @@ ${rerunExportCss()}
             else if (result.days === 0) out.dataset.tip = `The original’s ${result.pooled.toLocaleString('en-US')} visitors already gave ${plan.power ?? POWER_PLAN_TARGET}% power for a ${plan.mde}% change, and it wasn’t found: a rerun is for a smaller one.`;
             else out.dataset.tip = `${result.pooled ? `Pooled with the original’s ${result.pooled.toLocaleString('en-US')} visitors. ` : ''}${plan.method === 'fixed' ? 'About' : 'At most about'} ${result.visitors.toLocaleString('en-US')} visitors at this test’s ${formatSamplePerDay(result.perDay)}, for ${plan.power ?? POWER_PLAN_TARGET}% power.`;
             const hyp = POWER_PLAN_HYPOTHESES[plan.hypothesis] || POWER_PLAN_HYPOTHESES['two-sided'];
-            const before = planEl.querySelector('.rerun-plan-before');
-            if (before) before.textContent = hyp.before;
-            const after = planEl.querySelector('.rerun-plan-after');
-            if (after) after.textContent = hyp.after;
+            arrangePlanSentence(planEl, plan.hypothesis);
+            // Measured once on the page (a new plan is built before it's added).
+            const fit = () => planEl.querySelectorAll('.rerun-plan-sentence select').forEach(fitSelectToChoice);
+            if (planEl.isConnected) fit(); else requestAnimationFrame(fit);
+            // Edited: your figures, so the % change wears the black pill (as
+            // the row's Gain does).
+            planEl.classList.toggle('is-edited', !plan.recommended);
             // The read-only version (Export) says the settings in words.
             const settings = planEl.querySelector('.rerun-plan-settings');
             if (settings) {
+                // The % also opens the bar below; here it's said in full.
                 settings.textContent = [POWER_PLAN_METHODS[plan.method].label, hyp.label,
                     `${plan.mde}% ${hyp.after} on ${result.label || 'the ' + plan.metric + ' metric'}`, `α ${plan.alpha}`,
                     `${plan.power ?? POWER_PLAN_TARGET}% power`].join(' · ');
+            }
+            const effectEl = planEl.querySelector('.rerun-plan-effect');
+            if (effectEl) {
+                const margin = plan.hypothesis === 'non-inferiority';
+                effectEl.hidden = Boolean(result.error);
+                effectEl.textContent = margin ? `−${plan.mde}%` : `${plan.mde}%`;
+                effectEl.dataset.tip = margin
+                    ? `Show ${result.label || 'the metric'} is not worse than −${plan.mde}%`
+                    : `Detect a ${plan.mde}% relative ${hyp.after} in ${result.label || 'the metric'}`;
             }
             // The method's and hypothesis's hints: tooltips on their own
             // dropdowns in the panel, a line of text in the Export.
@@ -6832,37 +7110,40 @@ ${rerunExportCss()}
             const text = textContent => el('span', { class: 'tab-param-text', textContent });
             const planEl = el('div', { class: 'rerun-plan', dataset: { entryKey, selectionKey } }, [
                 el('span', { class: 'rerun-panel-label rerun-plan-label' }),
+                // Its parts, put in order for the hypothesis by
+                // arrangePlanSentence() (see PLAN_SENTENCE_ORDER).
                 el('div', { class: 'rerun-plan-sentence' }, [
-                    el('select', { class: 'tab-param-select rerun-plan-method', 'aria-label': 'Test method' },
-                        Object.entries(POWER_PLAN_METHODS).map(([value, m]) =>
-                            el('option', { value, textContent: m.inline, selected: value === plan.method }))),
-                    text('test on'),
-                    el('select', { class: 'tab-param-select rerun-plan-metric', 'aria-label': 'Metric' }, [
-                        el('option', { value: 'primary', textContent: metricName('primary'), selected: plan.metric === 'primary' }),
-                        hasSecondary ? el('option', { value: 'secondary', textContent: metricName('secondary') + ' (secondary)', selected: plan.metric === 'secondary' }) : null
-                    ]),
-                    // What the plan is sized on, beside its metric: "at 2.4%".
-                    el('span', { class: 'tab-param-text rerun-plan-base-inline' }),
-                    text('for'),
-                    el('select', { class: 'tab-param-select rerun-plan-hypothesis', 'aria-label': 'Hypothesis' },
-                        Object.entries(POWER_PLAN_HYPOTHESES).map(([value, h]) =>
-                            el('option', { value, textContent: h.label, selected: value === plan.hypothesis }))),
-                    el('span', { class: 'tab-param-text rerun-plan-before' }),
-                    el('span', { class: 'tab-param-field' }, [
+                    el('span', { class: 'tab-param-text rerun-plan-before', dataset: { part: 'lead' } }),
+                    el('span', { class: 'tab-param-field', dataset: { part: 'mde' } }, [
                         el('input', { type: 'number', class: 'tab-param-input rerun-plan-mde', min: '0.1', step: '0.5', value: String(plan.mde), 'aria-label': 'Lift or margin, %' }),
                         el('span', { class: 'tab-param-suffix', textContent: '%' })
                     ]),
-                    el('span', { class: 'tab-param-text rerun-plan-after' }),
-                    text('at α'),
-                    el('input', { type: 'number', class: 'tab-param-input rerun-plan-alpha', min: '0.001', max: '0.999', step: '0.01', value: String(plan.alpha), 'aria-label': 'Alpha' }),
-                    // Kept together, so "power" never wraps away from its field.
-                    el('span', { class: 'rerun-plan-keep' }, [
-                        text('with'),
+                    el('span', { class: 'tab-param-text rerun-plan-after', dataset: { part: 'after' } }),
+                    el('select', { class: 'tab-param-select rerun-plan-metric', 'aria-label': 'Metric', dataset: { part: 'metric' } }, [
+                        el('option', { value: 'primary', textContent: metricName('primary'), selected: plan.metric === 'primary' }),
+                        hasSecondary ? el('option', { value: 'secondary', textContent: metricName('secondary') + ' (secondary)', selected: plan.metric === 'secondary' }) : null
+                    ]),
+                    // What the plan is sized on, beside its metric: "(2.4% base rate)".
+                    el('span', { class: 'tab-param-text rerun-plan-base-inline', dataset: { part: 'base' } }),
+                    el('span', { class: 'tab-param-text', dataset: { part: 'joiner' } }),
+                    el('select', { class: 'tab-param-select rerun-plan-hypothesis', 'aria-label': 'Hypothesis', dataset: { part: 'hypothesis' } },
+                        Object.entries(POWER_PLAN_HYPOTHESES).map(([value, h]) =>
+                            el('option', { value, textContent: h.label, selected: value === plan.hypothesis }))),
+                    el('span', { class: 'tab-param-text', dataset: { part: 'than' }, textContent: 'than −' }),
+                    el('span', { class: 'tab-param-text', dataset: { part: 'withA' }, textContent: 'with a' }),
+                    el('select', { class: 'tab-param-select rerun-plan-method', 'aria-label': 'Test method', dataset: { part: 'method' } },
+                        Object.entries(POWER_PLAN_METHODS).map(([value, m]) =>
+                            el('option', { value, textContent: m.inline, selected: value === plan.method }))),
+                    // "test at [80]% power and α [0.05]" kept together, so α
+                    // never wraps onto a line of its own.
+                    el('span', { class: 'rerun-plan-keep', dataset: { part: 'tail' } }, [
+                        text('test at'),
                         el('span', { class: 'tab-param-field' }, [
                             el('input', { type: 'number', class: 'tab-param-input rerun-plan-power', min: '50', max: '99', step: '5', value: String(plan.power ?? POWER_PLAN_TARGET), 'aria-label': 'Power, %' }),
                             el('span', { class: 'tab-param-suffix', textContent: '%' })
                         ]),
-                        text('power')
+                        text('power and α'),
+                        el('input', { type: 'number', class: 'tab-param-input rerun-plan-alpha', min: '0.001', max: '0.999', step: '0.01', value: String(plan.alpha), 'aria-label': 'Alpha' })
                     ])
                 ]),
                 // The outcome on its own line: how long and how many as a dark
@@ -6872,7 +7153,8 @@ ${rerunExportCss()}
                     el('span', { class: 'rerun-plan-actions' }, [
                         el('button', { type: 'button', class: 'rerun-plan-schedule-toggle' }),
                         el('a', { class: 'rerun-plan-link', target: '_blank', rel: 'noopener', textContent: 'Open in planner ↗' }),
-                        el('button', { type: 'button', class: 'rerun-plan-reset', textContent: 'Reset', 'data-tip': 'Back to the recommended plan', hidden: plan.recommended })
+                        el('button', { type: 'button', class: 'rerun-plan-reset', textContent: 'Reset', 'data-tip': 'Back to the recommended plan', hidden: plan.recommended }),
+                        planFullWeeksToggle()
                     ])
                 ]),
                 el('div', { class: 'rerun-plan-schedule' })
@@ -7026,7 +7308,23 @@ ${rerunExportCss()}
             planEl.replaceWith(planEl.classList.contains('rerun-export-plan')
                 ? buildExportPowerPlan(entryKey, selectionKey)
                 : buildPowerPlan(entryKey, selectionKey));
+            refreshRerunTimeFor(selectionKey);
         }
+
+        // A plan edit or reset updates the row's Gain figure, and on the All
+        // tab the "In ~4 weeks" under it (the order waits for the next sort).
+        function refreshRerunTimeFor(selectionKey) {
+            if (!selectionKey) return;
+            tableBody.querySelectorAll('tr[data-selection-key]').forEach(row => {
+                if (row.dataset.selectionKey !== selectionKey) return;
+                const state = rowRerunState(row);
+                applyPlanToGain(row, state.instanceId || state.openEntryId || draftEntryKey(selectionKey));
+                const viewRow = getActiveTabType() === 'all' && !row.dataset.instanceId
+                    && view.rows.find(v => v.selectionKey === selectionKey);
+                if (viewRow && row.classList.contains('highlighted-row')) addRerunValueLine(row, viewRow);
+            });
+        }
+
 
         tableBody.addEventListener('click', function(e) {
             if (!e.target.closest('.rerun-plan-sentence, .rerun-plan-outcome, .rerun-plan-schedule')) return;
@@ -7052,6 +7350,7 @@ ${rerunExportCss()}
             updateDetail(planEl.dataset.entryKey, { powerPlan: settings });
             if (rerunEntryExists(planEl.dataset.entryKey)) saveRerunSelection();
             refreshPowerPlan(planEl);
+            refreshRerunTimeFor(planEl.dataset.selectionKey);
         }
         tableBody.addEventListener('input', onPowerPlanInput);
         tableBody.addEventListener('change', onPowerPlanInput);
@@ -7536,13 +7835,14 @@ ${rerunExportCss()}
         // render once after the rest of the tab state is settled.
         function sortByHighlighted(tabType) {
             const direction = TAB_CONFIG[tabType]?.sortDirection || 'desc';
-            currentSort = { column: 'metric', direction, mode: 'grouped' };
+            const column = TAB_CONFIG[tabType]?.sortColumn || 'metric';
+            currentSort = { column, direction, mode: 'grouped' };
 
             // Update column header indicators
             const headers = document.querySelectorAll('th.sortable');
             headers.forEach(h => h.classList.remove('asc', 'desc', 'grouped-asc', 'grouped-desc'));
-            const metricHeader = document.querySelector('th[data-column="metric"]');
-            if (metricHeader) metricHeader.classList.add('grouped-' + direction);
+            const sortHeader = document.querySelector(`th[data-column="${column}"]`);
+            if (sortHeader) sortHeader.classList.add('grouped-' + direction);
         }
 
         // Switching tabs changes ordering, filtering and highlighting together.

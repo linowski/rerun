@@ -330,7 +330,7 @@ const GrowthBookMapper = {
             triggered: this.triggers(experiment),
             traffic: rollout,
             reachLabel: 'rollout',
-            reachNote: 'Share of targeted users the experiment included (GrowthBook’s coverage), not of all site visitors. GrowthBook does not report site traffic with the experiment.',
+            reachNote: 'Coverage of targeted users, not site visitors',
             trafficSubtitle: null,
             owner: MapperUtils.nameFromEmail(ownerEmail),
             ownerEmail,
