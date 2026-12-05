@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rerun - Experiments Dashboard</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=20261205b">
+    <link rel="stylesheet" href="styles.css?v=20261205c">
     <script src="stats-utils.js?v=20261205b"></script>
     <script src="sequential-design.js?v=20261205b"></script>
     <script src="look-schedule.js?v=20261205b"></script>
@@ -1502,17 +1502,17 @@
             if (!note) return;
             delete note.dataset.tip;
             if (getPowerMethod() === 'sequential') {
-                note.textContent = `mSPRT, r = ${SEQUENTIAL_MSPRT_R.toFixed(1)} · how it works`;
+                note.textContent = `mSPRT, r = ${SEQUENTIAL_MSPRT_R.toFixed(1)}`;
                 note.dataset.tip = SEQUENTIAL_NOTES;
                 return;
             }
             if (getPowerMethod() === 'group') {
-                note.textContent = `${SequentialDesign.LOOKS} looks, t³ spending · how it works`;
+                note.textContent = `${SequentialDesign.LOOKS} looks, t³ spending`;
                 note.dataset.tip = GROUP_NOTES;
                 return;
             }
             if (getPowerMethod() === 'fixed') {
-                note.textContent = '1 look, at a planned sample size · how it works';
+                note.textContent = '1 look, planned sample';
                 note.dataset.tip = FIXED_NOTES;
                 return;
             }
