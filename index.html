@@ -5,22 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rerun - Experiments Dashboard</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=20261204v">
-    <script src="stats-utils.js?v=20261204v"></script>
-    <script src="sequential-design.js?v=20261204v"></script>
-    <script src="look-schedule.js?v=20261204v"></script>
-    <script src="always-valid-design.js?v=20261204v"></script>
+    <link rel="stylesheet" href="styles.css?v=20261205b">
+    <script src="stats-utils.js?v=20261205b"></script>
+    <script src="sequential-design.js?v=20261205b"></script>
+    <script src="look-schedule.js?v=20261205b"></script>
+    <script src="always-valid-design.js?v=20261205b"></script>
     <!-- Compresses a scenario into the changeandmeasure power planner's share link (its own format) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
-    <script src="mappers/mapper-utils.js?v=20261204v"></script>
-    <script src="mappers/resumable-results.js?v=20261204v"></script>
-    <script src="mappers/growthbook-mapper.js?v=20261204v"></script>
-    <script src="mappers/convert-mapper.js?v=20261204v"></script>
-    <script src="mappers/eppo-mapper.js?v=20261204v"></script>
-    <script src="mappers/absmartly-mapper.js?v=20261204v"></script>
-    <script src="mappers/amplitude-mapper.js?v=20261204v"></script>
-    <script src="mappers/posthog-mapper.js?v=20261204v"></script>
-    <script src="mappers/convert-csv-mapper.js?v=20261204v"></script>
+    <script src="mappers/mapper-utils.js?v=20261205b"></script>
+    <script src="mappers/resumable-results.js?v=20261205b"></script>
+    <script src="mappers/growthbook-mapper.js?v=20261205b"></script>
+    <script src="mappers/convert-mapper.js?v=20261205b"></script>
+    <script src="mappers/eppo-mapper.js?v=20261205b"></script>
+    <script src="mappers/absmartly-mapper.js?v=20261205b"></script>
+    <script src="mappers/amplitude-mapper.js?v=20261205b"></script>
+    <script src="mappers/posthog-mapper.js?v=20261205b"></script>
+    <script src="mappers/convert-csv-mapper.js?v=20261205b"></script>
 </head>
 <body>
     <div class="container">
@@ -42,8 +42,11 @@
                         <span class="method-note" id="methodNote"></span>
                     </span>
                     <label for="mdeInput" class="mde-label mde-label-spaced">MDE</label>
-                    <input type="text" id="mdeInput" class="mde-input" value="2" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
-                    <span class="mde-suffix">%</span>
+                    <span class="mde-wrap">
+                        <input type="text" id="mdeInput" class="mde-input" value="2" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
+                        <span class="mde-suffix">%</span>
+                        <label class="mde-prior-toggle" data-tip="Rerun Lift prior: assume true effects are about the MDE in size (skeptical). Unticked: estimated from the loaded tests, blended with the MDE."><input type="checkbox" id="mdePriorToggle" checked> as prior</label>
+                    </span>
                     <label for="alphaInput" class="mde-label mde-label-spaced" data-tip="Significance threshold for the P-val columns (fixed horizon only) and the False Positive Risk calculation.">Alpha</label>
                     <input type="text" id="alphaInput" class="mde-input" value="0.05" inputmode="decimal" pattern="[0-9]*\.?[0-9]*">
                 </div>
@@ -273,7 +276,7 @@
                 </span>
                 <span class="tab-label">Export</span>
             </button>
-            <!-- Every test any scenario tab flags, ranked by rerun value (see rerunValue). -->
+            <!-- Every test any scenario tab flags, ranked by Rerun Lift. -->
             <button class="tab" data-tab="all">
                 <span class="tab-icon-wrap">
                     <img src="images/iconAll.svg" data-default="images/iconAll.svg" data-selected="images/iconAll_Sel.svg" alt="All" class="tab-icon">
@@ -398,7 +401,7 @@
                          percentage: the "Not Shipped" pill (83px) plus room to
                          sit inside the lit signal box must fit at any width. -->
                     <col style="width: 108px;">
-                    <!-- Gain: one 20px figure, with "inverted" and (All tab) "In ~22
+                    <!-- Rerun Lift: one 20px figure, with "inverted" and (All tab) "In ~22
                          weeks" under it; wide enough for that line, or it overflows
                          and can't right-align. -->
                     <col style="width: 116px;">
@@ -427,7 +430,7 @@
                         <th class="sortable col-started" data-column="date" data-type="string">Started</th>
                         <th class="sortable col-method" data-column="method" data-type="string">Method</th>
                         <th class="sortable col-decision" data-column="decision" data-type="string">Decision</th>
-                        <th class="sortable col-gain" data-column="gain" data-type="number" data-tip="Anticipated gain: the lift a rerun can expect. The observed effect divided by its exaggeration ratio (low-powered tests overstate effects), losers inverted">Gain</th>
+                        <th class="sortable col-rerun-lift" data-column="rerunLift" data-type="number" data-tip="Rerun Lift: the lift a rerun can expect, an estimate. The observed lift, scaled down for noise: the noisier the test, the smaller it gets. Losers inverted. After a plan edit, the plan's target.">Rerun Lift</th>
                         <th class="sortable col-metric" data-column="metric" data-type="number">Metric</th>
                         <th class="sortable col-metric-p" data-column="pvalue" data-type="number">P-val</th>
                         <th class="sortable col-secondary" data-column="secondary" data-type="string">Sec. Metric</th>
@@ -516,48 +519,126 @@
             const mde = getSelectedMde();
             const method = getPowerMethod();
             const experiments = Array.isArray(data) ? data : [];
+            const prior = rerunLiftPrior(experiments);
             return experiments.map(experiment => {
                 const baseRate = getExperimentBaseRate(experiment);
                 const calculated = calculateStatsForItem(experiment, baseRate, mde, method);
-                calculated.gain = anticipatedGain(calculated);
+                calculated.rerunLift = estimateRerunLift(experiment, null, prior);
 
                 if (Array.isArray(experiment.additionalComparisons)) {
-                    calculated.additionalComparisons = experiment.additionalComparisons.map(comp => {
-                        const stats = calculateStatsForItem(comp, baseRate, mde, method, experiment);
-                        return { ...stats, gain: anticipatedGain(stats) };
-                    });
+                    calculated.additionalComparisons = experiment.additionalComparisons.map(comp => ({
+                        ...calculateStatsForItem(comp, baseRate, mde, method, experiment),
+                        rerunLift: estimateRerunLift(comp, experiment, prior)
+                    }));
                 }
 
                 return calculated;
             });
         }
 
-        // The lift a rerun can expect: the observed effect divided by its
-        // exaggeration ratio (Type M, Gelman & Carlin) at the test's power in
-        // the Power column (at the MDE input, under the chosen Method).
-        // Underpowered tests exaggerate most, so shrink most. A loser is
-        // inverted: undoing it is the gain. Null when there's no power.
-        function anticipatedGain(stats) {
-            const effect = Number(stats.primaryMetric);
-            if (!Number.isFinite(effect) || stats.power == null) return null;
-            // The column rounds to whole percents; 100% would put z_β at infinity.
-            const power = Math.min(stats.power, 99.9) / 100;
-            // Power at or under alpha: no signal to speak of, so no gain.
-            const ratio = (power > 0 ? typeM(power, getSelectedAlpha()) : null) ?? Infinity;
-            return { value: Math.abs(effect) / ratio, ratio, power, inverted: effect < 0, effect };
+        // A primary effect's standard error (in lift %), from the p-value the
+        // platform reported (two-sided, as it came: no Method lens or
+        // Bonferroni, which describe a decision rule, not the noise), else
+        // from the counts: sample size and base rate or spread. Null when
+        // neither is there.
+        function effectStandardError(item, parent = null) {
+            const effect = Number(item.primaryMetric);
+            if (!Number.isFinite(effect) || !effect) return null;
+            // Two reads of the noise: the reported p, and the counts. The more
+            // precise wins: a Bayesian p from a simulated chance to win
+            // saturates near 0.0005 (z ≈ 3.5) however strong the data, while
+            // a CUPED p is sharper than raw counts can show.
+            const p = Number(item.pvalue);
+            const zReported = p > 0 && p < 1 ? getZScore(1 - p / 2) : null;
+            const type = item.primaryMetricType || parent?.primaryMetricType;
+            const base = getExperimentBaseRate(item.baseRate != null ? item : (parent || item));
+            const zCounts = observedZStatistic(sampleFor(item), type, effect, base, item.primaryCV ?? parent?.primaryCV ?? null);
+            const z = Math.max(zReported > 0 ? zReported : 0, zCounts > 0 ? zCounts : 0);
+            return z > 0 ? Math.abs(effect) / z : null;
         }
 
-        function renderGainCell(d) {
-            const g = d.gain;
-            if (!g) return `<td class="col-gain"><div class="gain-container" data-estimate=""><span class="gain-value"></span></div></td>`;
+        // The empirical-Bayes prior the rerun lifts shrink toward: true effects
+        // normal around 0 with spread tau, the spread of the tests' observed
+        // lifts less the part their own noise explains. Robust, from medians
+        // so a few huge lifts can't dominate: spread = median |lift| / 0.674
+        // (a normal's median distance from 0), tau² = spread² − median(SE)².
+        // Then blended with the MDE input at equal weight (as if as many
+        // tests again had MDE-sized true effects): tau² = (data² + MDE²) / 2,
+        // a skeptical pull toward the effect size you plan for. With under 10
+        // sized tests, the MDE input alone.
+        const LIFT_PRIOR_MIN_TESTS = 10;
+        const medianOf = values => {
+            const sorted = [...values].sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+        };
+        function rerunLiftPrior(experiments) {
+            const sized = experiments
+                .map(e => ({ e: Number(e.primaryMetric), se: effectStandardError(e) }))
+                .filter(d => Number.isFinite(d.e) && d.se > 0);
+            const mde = getSelectedMde();
+            if (mdeAsPrior) return { tau: mde, mde, tests: sized.length, fromMde: true };
+            if (sized.length < LIFT_PRIOR_MIN_TESTS) return { tau: mde, tests: sized.length, fallback: true };
+            const data2 = Math.max(0, (medianOf(sized.map(d => Math.abs(d.e))) / 0.674) ** 2 - medianOf(sized.map(d => d.se)) ** 2);
+            return { tau: Math.sqrt((data2 + mde ** 2) / 2), dataTau: Math.sqrt(data2), mde, tests: sized.length, fallback: false };
+        }
+
+        // The lift a rerun can expect: the observed effect shrunk toward 0 by
+        // its own noise (empirical Bayes): lift × tau² / (tau² + SE²). A
+        // precise result keeps nearly all of it; a noisy one is pulled most
+        // of the way to 0. A loser is inverted: undoing it is the lift. Null
+        // without an effect or a standard error.
+        // The lift after shrinkage: the posterior mean under a fat-tailed prior
+        // (Student t, 10 df, scale tau) rather than a normal one. Noisy lifts
+        // are pulled toward 0 just as hard, but overwhelming evidence for a
+        // big effect gets through (a normal prior treats +196% at z = 7 as
+        // impossible and keeps ~2% of it). Integrated numerically on a grid.
+        const RERUN_LIFT_PRIOR_DF = 10;
+        function shrunkLift(effect, se, tau, df = RERUN_LIFT_PRIOR_DF) {
+            const span = 8 * Math.max(se, tau);
+            const lo = Math.min(0, effect) - span, hi = Math.max(0, effect) + span;
+            const steps = 2000, dx = (hi - lo) / steps;
+            const logW = [];
+            let max = -Infinity;
+            for (let i = 0; i <= steps; i++) {
+                const t = lo + i * dx;
+                const lw = -((df + 1) / 2) * Math.log1p((t / tau) ** 2 / df) - ((effect - t) / se) ** 2 / 2;
+                logW.push(lw);
+                if (lw > max) max = lw;
+            }
+            let num = 0, den = 0;
+            logW.forEach((lw, i) => { const w = Math.exp(lw - max); num += (lo + i * dx) * w; den += w; });
+            return Math.max(0, num / den);
+        }
+
+        // A loser's opposite change isn't measured: nothing says undoing a
+        // −12% change gains +12%. Its shrunk lift is halved for that guess.
+        const INVERTED_LIFT_FACTOR = 0.5;
+        function estimateRerunLift(item, parent, prior) {
+            const effect = Number(item.primaryMetric);
+            const se = effectStandardError(item, parent);
+            if (!Number.isFinite(effect) || !(se > 0) || !(prior?.tau > 0)) return null;
+            const inverted = effect < 0;
+            const shrink = Math.abs(effect) > 0 ? shrunkLift(Math.abs(effect), se, prior.tau) / Math.abs(effect) : 0;
+            const keep = shrink * (inverted ? INVERTED_LIFT_FACTOR : 1);
+            return { value: Math.abs(effect) * keep, keep, shrink, se, prior, inverted, effect };
+        }
+
+        function renderRerunLiftCell(d) {
+            const g = d.rerunLift;
+            if (!g) return `<td class="col-rerun-lift"><div class="rerun-lift-container" data-estimate=""><span class="rerun-lift-value"></span></div></td>`;
             const value = `${g.value.toFixed(1)}%`;
-            const ratio = g.ratio > 20 ? '>20' : g.ratio.toFixed(1);
             const signed = (g.effect > 0 ? '+' : '') + g.effect.toFixed(1) + '%';
-            const tip = `${signed} observed ÷ ${ratio} exaggeration${g.inverted ? ', inverted' : ''}`
-                + `\n(${Math.round(g.power * 100)}% power at a ${getSelectedMde()}% MDE)`;
-            return `<td class="col-gain"><div class="gain-container" data-tip="${escapeAttr(tip)}" data-estimate="${Math.max(0.1, Math.round(g.value * 10) / 10)}">
-                <span class="gain-value">${value}</span>
-                ${g.inverted ? '<span class="gain-label">inverted</span>' : ''}
+            const tip = `${signed} observed, ±${g.se.toFixed(1)}% noise: keeps ${Math.round(g.shrink * 100)}%`
+                + (g.inverted ? `\nInverted and halved: the opposite change wasn't tested, so its gain is a guess` : '')
+                + (g.prior.fromMde
+                    ? `\nPrior: true effects around ±${formatPlanNumber(g.prior.tau)}% (the MDE)`
+                    : g.prior.fallback
+                    ? `\nPrior: true effects around ±${g.prior.tau}% (the MDE, too few tests to estimate)`
+                    : `\nPrior: ±${g.prior.tau.toFixed(1)}% (${g.prior.tests} tests at ±${g.prior.dataTau.toFixed(1)}%, blended with the ${g.prior.mde}% MDE)`);
+            return `<td class="col-rerun-lift"><div class="rerun-lift-container" data-tip="${escapeAttr(tip)}" data-estimate="${Math.round(g.value * 10) / 10}">
+                <span class="rerun-lift-value">${value}</span>
+                ${g.inverted ? '<span class="rerun-lift-label">inverted, halved</span>' : ''}
             </div></td>`;
         }
 
@@ -575,11 +656,19 @@
         // following the test's own method. Both recalculated modes are "what
         // if it had been run this way" lenses; this one is what actually ran.
         //
+        // A non-inferiority margin, relative %: the test's own (niMargin, or
+        // its parent's), else 1%, the largest loss commonly accepted as no
+        // harm. One rule for the table's p-values and the rerun plan.
+        const DEFAULT_NI_MARGIN = 1;
+        function niMarginFor(item, parent = null) {
+            const own = item?.niMargin ?? parent?.niMargin;
+            return own > 0 ? own : DEFAULT_NI_MARGIN;
+        }
+
         // The primary p-value also follows the test's hypothesis (see
         // hypothesisPValue in stats-utils.js): two-sided by default, or
         // one-sided superiority / non-inferiority. A non-inferiority margin
-        // comes from the test's own niMargin, else the MDE input -- the
-        // smallest change that matters, so a smaller loss counts as no harm.
+        // comes from the test's own niMargin, else 1% (niMarginFor).
         // Secondary metrics stay two-sided guardrails. A comparison row takes
         // its parent test's hypothesis and method.
         //
@@ -615,8 +704,7 @@
             // comparison row runs as long as its parent).
             const runDays = daysRunning(item) ?? (parent ? daysRunning(parent) : null);
             const hypothesis = item.hypothesis || parent?.hypothesis || 'two-sided';
-            const ownMargin = item.niMargin ?? parent?.niMargin;
-            const niMargin = ownMargin > 0 ? ownMargin : mde;
+            const niMargin = niMarginFor(item, parent);
             // A continuous metric's spread (control SD / mean), from the
             // mapper; a comparison sub-row shares its parent's control.
             const primaryCV = item.primaryCV ?? parent?.primaryCV ?? null;
@@ -920,7 +1008,7 @@
             if (!icon && !hypothesisSet) return `<td class="col-method">${arms ? `<span class="test-method">${arms}</span>` : emptyCell()}</td>`;
             const hyp = TEST_HYPOTHESIS_ICONS[item.hypothesis] || TEST_HYPOTHESIS_ICONS['two-sided'];
             const margin = item.hypothesis === 'non-inferiority' && item.niMarginUsed
-                ? ` Margin: −${item.niMarginUsed}% (${item.niMargin > 0 ? 'set on the test' : 'from the MDE input'}).`
+                ? ` Margin: −${item.niMarginUsed}% (${item.niMargin > 0 ? 'set on the test' : 'the default'}).`
                 : '';
             const methodTip = icon ? `${icon.title}. ` : 'Method not recorded (read as sequential under As reported). ';
             return `<td class="col-method"><span class="test-method" data-tip="${escapeAttr(`${methodTip}${hyp.title}.${margin}`)}">`
@@ -1166,7 +1254,7 @@
             const sm = metricProps(d.secondaryMetric, d.secondaryMetricLabel, d.secondaryArms);
 
             return `
-                ${renderGainCell(d)}
+                ${renderRerunLiftCell(d)}
                 <td class="col-metric">
                     <div class="metric-container ${pm.cls}">
                         <span class="${pm.cls}">${pm.valueDisplay}</span>
@@ -1309,7 +1397,8 @@
                 case 'method': value = viewRow.kind === 'sub' ? '' : (TEST_METHOD_ICONS[item.testMethod]?.label || ''); break;
                 case 'decision': value = item.decision || ''; break;
                 case 'change': value = item.change || ''; break;
-                case 'gain': value = item.gain?.value ?? -1; break;
+                // What the cell shows: the plan's target once edited, else the estimate.
+                case 'rerunLift': value = (viewRow.selectionKey && editedPlanTarget(draftEntryKey(viewRow.selectionKey), viewRow.selectionKey)) ?? item.rerunLift?.value ?? -1; break;
                 case 'metric': value = item.primaryMetric; break;
                 case 'pvalue': value = item.pvalue; break;
                 case 'secondary': value = secondaryDataAttr(item); break;
@@ -1319,7 +1408,6 @@
                 case 'triggered': value = viewRow.kind === 'sub' ? '' : triggerSortKey(item.triggered); break;
                 case 'traffic': value = viewRow.kind === 'sub' ? '' : item.traffic; break;
                 case 'owner': value = viewRow.kind === 'sub' ? '' : (item.owner || ''); break;
-                case 'rerunValue': value = rerunValueScores.get(viewRow.selectionKey) ?? -1; break;
                 default: value = item[column];
             }
             if (type === 'number') {
@@ -1504,6 +1592,10 @@
         const RERUN_SELECTION_KEY = 'rerun_selected_keys';
         const ACTIVE_TAB_KEY = 'rerun_active_tab';
         const MDE_KEY = 'rerun_mde';
+        // The Rerun Lift's prior: the MDE alone (default, skeptical) or the loaded
+        // tests' own spread blended with it.
+        const MDE_PRIOR_KEY = 'rerun_mde_prior';
+        let mdeAsPrior = readStored(MDE_PRIOR_KEY) !== '0';
         // A new key, not 'rerun_power_method': choices saved before As reported
         // existed shouldn't override it becoming the default.
         const POWER_METHOD_KEY = 'rerun_method';
@@ -1570,14 +1662,14 @@
                 title: 'Export',
                 subtitle: 'Your rerun list, ready to share.'
             },
-            // Every test any scenario flags, in one list ranked by rerun value
-            // (rerunValue). Its rule is theirs, with their live thresholds.
+            // Every test any scenario flags, in one list ranked by Rerun Lift.
+            // Its rule is theirs, with their live thresholds.
             all: {
                 title: 'All Rerun Candidates',
-                subtitle: 'Every test a scenario tab flags, ranked by rerun value.',
+                subtitle: 'Every test a scenario tab flags, ranked by Rerun Lift.',
                 countSubtitle: (matchCount, totalCount) =>
-                    `${matchCount} out of ${totalCount} experiments flagged by a scenario, ranked by rerun value.`,
-                sortColumn: 'rerunValue',
+                    `${matchCount} out of ${totalCount} experiments flagged by a scenario, ranked by Rerun Lift.`,
+                sortColumn: 'rerunLift',
                 matches: values => SCENARIO_TABS.some(id => TAB_CONFIG[id].matches(values, TAB_CONFIG[id].params || {}))
             },
             'almost-significant': {
@@ -1777,17 +1869,16 @@
             return SCENARIO_TABS.filter(id => rowMatchesTab(viewRow, id));
         }
 
-        // A rerun's expected worth, for the All tab's order: its anticipated
-        // gain (the observed lift ÷ its exaggeration ratio, losers inverted;
-        // see anticipatedGain) times the traffic it would reach, discounted
-        // when a rerun to confirm it can't finish in ~6 weeks. Null when it
-        // can't be sized (no dates, rate or spread).
+        // The plan behind the All tab's "In ~3 weeks" line: the plan the row's
+        // panel shows and its run time (score: Rerun Lift × traffic per day,
+        // discounted past ~6 weeks; not used to sort). Null when it can't be
+        // sized (no dates, rate or spread).
         function rerunValue(viewRow) {
             const item = viewRow.item;
             const experiment = viewRow.experiment || item;
-            const gain = item.gain?.value;
+            const lift = item.rerunLift?.value;
             const perDay = samplePerDay(experiment);
-            if (!(gain > 0) || !perDay) return null;
+            if (!(lift > 0) || !perDay) return null;
             // The run time of the plan the row's panel shows (its draft's, if
             // opened or edited; else the recommendation), so the two agree.
             const entryKey = draftEntryKey(viewRow.selectionKey);
@@ -1796,15 +1887,13 @@
                 || (saved ? { ...saved, recommended: false } : recommendPowerPlan(viewRow.selectionKey, entryKey));
             const days = planRunDays(viewRow.selectionKey, plan, entryKey).days || null;
             const feasible = days ? Math.min(1, POWER_PLAN_GOOD_DAYS / days) : 0.02;
-            const target = editedPlanTarget(entryKey) ?? gain;
-            return { score: target * perDay * feasible, gain: target, perDay, days, plan };
+            const target = editedPlanTarget(entryKey, viewRow.selectionKey) ?? lift;
+            return { score: target * perDay * feasible, rerunLift: target, perDay, days, plan };
         }
 
-        // Scores for the current sort, by selection key (filled per sort).
-        let rerunValueScores = new Map();
 
         const PLACEHOLDER_TAB_TEXT = {
-            all: 'Every flagged test, ranked by gain × traffic.',
+            all: 'Every flagged test, ranked by Rerun Lift.',
             segments: 'Coming soon: segments that reacted differently, worth a rerun of their own.',
             patterns: 'Coming soon: tests that share a change, compared and meta-analyzed together.',
             custom: 'Coming soon: your own rules for which tests to highlight.'
@@ -2955,33 +3044,33 @@
             applyRerunButtonTip(row, state);
             // Entries on the Rerun tab are already where the link would go.
             renderRerunReferenceStrip(row, state);
-            applyPlanToGain(row, state.instanceId || state.openEntryId || draftEntryKey(row.dataset.selectionKey));
+            applyPlanToRerunLift(row, state.instanceId || state.openEntryId || draftEntryKey(row.dataset.selectionKey));
         }
 
-        // The plan's lift once any of it was edited away from the recommendation, on
-        // the primary metric (a non-inferiority margin is another thing): the
-        // rerun's target, which the Gain column then shows. Null otherwise.
-        function editedPlanTarget(entryKey) {
+        // The plan's lift once you changed it from the Rerun Lift, on the
+        // primary metric: the rerun's target, which the Rerun Lift column then
+        // shows. Null otherwise (other settings edited leave the lift as it is).
+        function editedPlanTarget(entryKey, selectionKey) {
             const live = powerPlanState.get(entryKey);
             const plan = live ? (live.recommended ? null : live) : detailFor(entryKey).powerPlan;
-            return plan && plan.metric === 'primary' && plan.hypothesis !== 'non-inferiority' && plan.mde > 0 ? plan.mde : null;
+            return plan && plan.metric === 'primary' && plan.mde > 0 && plan.mde !== planLiftFor(selectionKey) ? plan.mde : null;
         }
 
-        // Gain and the plan's % change are one number: the estimate by default,
+        // Rerun Lift and the plan's % change are one number: the estimate by default,
         // the plan's once edited (in a black pill; the plan's Reset undoes it).
-        function applyPlanToGain(row, entryKey) {
-            const box = row.querySelector('.gain-container');
+        function applyPlanToRerunLift(row, entryKey) {
+            const box = row.querySelector('.rerun-lift-container');
             if (!box) return;
-            const value = box.querySelector('.gain-value');
+            const value = box.querySelector('.rerun-lift-value');
             const estimate = parseFloat(box.dataset.estimate);
-            // Any edit to the plan (power, method, α too) makes it yours.
-            const target = editedPlanTarget(entryKey);
+            // A lift you typed in the plan makes it yours.
+            const target = editedPlanTarget(entryKey, row.dataset.selectionKey);
             const edited = target != null;
             if (box.dataset.estimateTip === undefined) box.dataset.estimateTip = box.dataset.tip || '';
-            value.textContent = edited ? `${target}%` : (estimate > 0 ? `${estimate.toFixed(1)}%` : '');
+            value.textContent = edited ? `${target}%` : (estimate >= 0 ? `${estimate.toFixed(1)}%` : '');
             box.classList.toggle('is-edited', edited);
             if (edited) {
-                box.dataset.tip = `Your plan's target${estimate > 0 ? ` (estimate ${estimate.toFixed(1)}%)` : ''}.\nReset in the plan to go back.`;
+                box.dataset.tip = `Your plan's target${estimate >= 0 ? ` (estimate ${estimate.toFixed(1)}%)` : ''}.\nReset in the plan to go back.`;
             } else if (box.dataset.estimateTip) {
                 box.dataset.tip = box.dataset.estimateTip;
             } else {
@@ -3154,7 +3243,7 @@
                 secondaryPvalue: item.secondaryPvalue,
                 triggered: triggerSortKey(item.triggered),
                 traffic: item.traffic,
-                gain: item.gain?.value,
+                rerunLift: item.rerunLift?.value,
                 owner: item.owner || '',
                 ...overrides
             };
@@ -3416,9 +3505,6 @@
         // floats families containing a highlighted row to the top.
         function sortViewRows(rows, tabType) {
             const { mode } = currentSort;
-            if (currentSort.column === 'rerunValue') {
-                rerunValueScores = new Map(rows.map(r => [r.selectionKey, rerunValue(r)?.score ?? -1]));
-            }
             const kept = new Set(rows);
             const parents = rows.filter(r => r.kind === 'parent');
 
@@ -3528,8 +3614,7 @@
         ];
 
         const SORT_COLUMN_TYPES = (() => {
-            // rerunValue has no column: it's the All tab's own order.
-            const types = { rerunValue: 'number' };
+            const types = {};
             document.querySelectorAll('th.sortable').forEach(th => {
                 types[th.dataset.column] = th.dataset.type || 'string';
             });
@@ -3757,9 +3842,9 @@
 
         // On the All tab: the scenarios that flagged the test, stacked under
         // its rerun button (like the origin badge elsewhere), and how long a
-        // rerun needs to confirm its gain, under the Gain figure.
+        // rerun needs to confirm its lift, under the Rerun Lift figure.
         function addRerunValueLine(row, viewRow) {
-            row.querySelectorAll('.rerun-row-flags, .gain-rerun').forEach(node => node.remove());
+            row.querySelectorAll('.rerun-row-flags, .rerun-lift-time').forEach(node => node.remove());
             const controls = row.querySelector('.row-controls');
             const flags = scenariosFlagging(viewRow);
             if (controls && flags.length) {
@@ -3769,12 +3854,11 @@
                 }))));
             }
             const value = rerunValue(viewRow);
-            const gainBox = row.querySelector('.gain-container');
-            if (!value || !gainBox) return;
-            const tip = `The rerun's power plan: ${planUpTo(value.plan).toLowerCase()}${value.days ? formatRunLength(value.days) : 'over 10 years'} to catch a ${value.plan.mde}% change.`
-                + `\nRanked by gain × traffic per day${value.days > POWER_PLAN_GOOD_DAYS ? ', discounted past 6 weeks' : ''}.`;
-            gainBox.appendChild(el('span', {
-                class: 'gain-rerun', 'data-tip': tip,
+            const liftBox = row.querySelector('.rerun-lift-container');
+            if (!value || !liftBox) return;
+            const tip = `The rerun's power plan: ${planUpTo(value.plan).toLowerCase()}${value.days ? formatRunLength(value.days) : 'over 10 years'} to detect a ${value.plan.mde}% change.`;
+            liftBox.appendChild(el('span', {
+                class: 'rerun-lift-time', 'data-tip': tip,
                 textContent: `In ${value.days ? formatRunLength(value.days).split(' (')[0] : '10+ years'}`
             }));
         }
@@ -6631,9 +6715,26 @@ ${rerunExportCss()}
         function powerPlanStateFor(entryKey, selectionKey) {
             if (!powerPlanState.has(entryKey)) {
                 const saved = detailFor(entryKey).powerPlan;
-                powerPlanState.set(entryKey, saved ? { ...saved, recommended: false } : recommendPowerPlan(selectionKey, entryKey));
+                powerPlanState.set(entryKey, saved ? migratePlan({ ...saved, recommended: false }, selectionKey) : recommendPowerPlan(selectionKey, entryKey));
             }
             return powerPlanState.get(entryKey);
+        }
+
+        // Older non-inferiority plans held only the margin (in mde): the MDE goes back to the default lift.
+        function migratePlan(plan, selectionKey) {
+            if (plan.hypothesis === 'non-inferiority' && !(plan.margin >= 0)) {
+                plan.margin = plan.mde > 0 ? plan.mde : planNiMargin(selectionKey);
+                plan.mde = planDefaultLift(selectionKey);
+            }
+            return plan;
+        }
+
+        // "5% change on Signups", or for non-inferiority "5% lift on Signups,
+        // not worse than −1%".
+        function planEffectPhrase(plan, metric) {
+            const hyp = POWER_PLAN_HYPOTHESES[plan.hypothesis] || POWER_PLAN_HYPOTHESES['two-sided'];
+            return `${plan.mde}% ${hyp.after} on ${metric}`
+                + (plan.hypothesis === 'non-inferiority' ? `, not worse than −${plan.margin}%` : '');
         }
 
         // The plan in words, for the Export: "Fixed horizon, better or worse, 5%
@@ -6644,7 +6745,7 @@ ${rerunExportCss()}
             const hyp = POWER_PLAN_HYPOTHESES[plan.hypothesis] || POWER_PLAN_HYPOTHESES['two-sided'];
             const metric = result.label || `the ${plan.metric} metric`;
             const rule = planShipRule(selectionKey, plan, result);
-            const settings = `${POWER_PLAN_METHODS[plan.method].label}, ${hyp.label}, ${plan.mde}% ${hyp.after} on ${metric} at α ${plan.alpha} with ${plan.power ?? POWER_PLAN_TARGET}% power`;
+            const settings = `${POWER_PLAN_METHODS[plan.method].label}, ${hyp.label}, ${planEffectPhrase(plan, metric)} at α ${plan.alpha} with ${plan.power ?? POWER_PLAN_TARGET}% power`;
             if (result.days === 0) return `${settings}: the original’s ${compactVisitors(result.pooled)} visitors alone had the power, so plan for a smaller change.`;
             return result.error
                 ? `${settings}: can’t plan (${result.error}).`
@@ -6663,23 +6764,25 @@ ${rerunExportCss()}
         const POWER_PLAN_GOOD_DAYS = 42;
         // As in the changeandmeasure planner: two-sided ("better or worse") at
         // α/2 a side; superiority ("better") and non-inferiority ("not worse")
-        // one-sided at the full α. Non-inferiority is sized on its margin,
-        // assuming the true effect is flat.
+        // one-sided at the full α. Non-inferiority has two numbers, the lift
+        // expected (MDE) and the margin; it's sized on the gap between them,
+        // lift + margin (as the planner does), and the pill says so.
         const POWER_PLAN_HYPOTHESES = {
             'two-sided': { label: 'better or worse', after: 'change' },
             superiority: { label: 'better only', after: 'lift' },
-            'non-inferiority': { label: 'not worse', after: 'margin' }
+            'non-inferiority': { label: 'not worse', after: 'lift' }
         };
 
-        // The plan sentence leads with the % change (the row's Gain):
+        // The plan sentence leads with the % change (the row's Rerun Lift):
         //   Detect a [5]% relative change in [Signups] (2.4% base rate) for
         //   [better or worse] with a [Fixed-horizon] test at [80]% power and α [0.05]
-        // Non-inferiority is about the metric, not a change to catch:
-        //   Show [Signups] (2.4% base rate) is [not worse] than −[2]% with a ...
+        // Non-inferiority adds its margin after the hypothesis:
+        //   Detect a [5]% relative lift in [Signups] (2.4% base rate) for
+        //   [not worse] than −[1]% with a ...
         const PLAN_SENTENCE_TAIL = ['withA', 'method', 'tail'];
         const PLAN_SENTENCE_ORDER = {
             change: ['lead', 'mde', 'after', 'metric', 'base', 'joiner', 'hypothesis', ...PLAN_SENTENCE_TAIL],
-            margin: ['lead', 'metric', 'base', 'joiner', 'hypothesis', 'than', 'mde', ...PLAN_SENTENCE_TAIL]
+            margin: ['lead', 'mde', 'after', 'metric', 'base', 'joiner', 'hypothesis', 'than', 'margin', ...PLAN_SENTENCE_TAIL]
         };
 
         // A dropdown as wide as the option chosen, not its longest one (which
@@ -6701,9 +6804,9 @@ ${rerunExportCss()}
             if (!sentence) return;
             const margin = hypothesis === 'non-inferiority';
             const part = name => sentence.querySelector(`:scope > [data-part="${name}"]`);
-            part('lead').textContent = margin ? 'Show' : 'Detect a';
-            part('after').textContent = hypothesis === 'superiority' ? 'relative lift in' : 'relative change in';
-            part('joiner').textContent = margin ? 'is' : 'for';
+            part('lead').textContent = 'Detect a';
+            part('after').textContent = hypothesis === 'two-sided' ? 'relative change in' : 'relative lift in';
+            part('joiner').textContent = 'for';
             const order = margin ? 'margin' : 'change';
             if (sentence.dataset.order === order) return;
             sentence.dataset.order = order;
@@ -6717,15 +6820,20 @@ ${rerunExportCss()}
             // The test's own hypothesis (Rerun's 2-TAIL / SUPERIORITY / NON-INF).
             const hypothesis = POWER_PLAN_HYPOTHESES[item?.hypothesis || experiment?.hypothesis] ? (item?.hypothesis || experiment?.hypothesis) : 'two-sided';
             const roundDown = x => x >= 1 ? Math.floor(x) : Math.max(0.1, Math.floor(x * 10) / 10);
-            // Sized on the anticipated gain, as the Gain column shows it (one
+            // Sized on the Rerun Lift, as the Rerun Lift column shows it (one
             // decimal, so the two match): a rerun is there to confirm the effect
             // that's likely real, so the run time it gives is the verdict
             // ("~5 years" says a rerun can't settle it at this traffic).
-            const gain = (item || experiment)?.gain?.value;
-            if (hypothesis !== 'non-inferiority' && gain > 0) {
-                return { method: 'fixed', hypothesis, metric: 'primary', mde: Math.max(0.1, Math.round(gain * 10) / 10), alpha, power: POWER_PLAN_TARGET, recommended: true };
+            const lift = (item || experiment)?.rerunLift?.value;
+            if (hypothesis !== 'non-inferiority' && lift > 0) {
+                return { method: 'fixed', hypothesis, metric: 'primary', mde: Math.max(0.1, Math.round(lift * 10) / 10), alpha, power: POWER_PLAN_TARGET, recommended: true };
             }
-            // No gain (no power figure), or a non-inferiority margin: per
+            // Non-inferiority: the same lift, plus its margin (the ship bar).
+            if (hypothesis === 'non-inferiority') {
+                return { method: 'fixed', hypothesis, metric: 'primary', mde: lift > 0 ? Math.max(0.1, Math.round(lift * 10) / 10) : getSelectedMde(),
+                    margin: planNiMargin(selectionKey), alpha, power: POWER_PLAN_TARGET, recommended: true };
+            }
+            // No Rerun Lift (no p-value or counts): per
             // metric, the smallest step that fits in ~6 weeks, never a larger
             // lift than the test measured on that metric (a margin isn't capped).
             const metrics = ['primary'];
@@ -6757,6 +6865,25 @@ ${rerunExportCss()}
                 power: POWER_PLAN_TARGET,
                 recommended: true
             };
+        }
+
+        // The lift a plan starts from: the Rerun Lift (one decimal), else 0.
+        function planLiftFor(selectionKey) {
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            const lift = (item || experiment)?.rerunLift?.value;
+            return lift > 0 ? Math.max(0.1, Math.round(lift * 10) / 10) : 0;
+        }
+
+        // The lift a plan is recommended at: the Rerun Lift, else (no Rerun
+        // Lift) the recommendation's own step.
+        function planDefaultLift(selectionKey, entryKey) {
+            return planLiftFor(selectionKey) || recommendPowerPlan(selectionKey, entryKey).mde;
+        }
+
+        // A non-inferiority plan's margin: the same as the test's p-value uses.
+        function planNiMargin(selectionKey) {
+            const { experiment, item } = powerPlanSubject(selectionKey);
+            return niMarginFor(item, item === experiment ? null : experiment);
         }
 
         // The test a selection key belongs to (dates and traffic live on it) and
@@ -6801,12 +6928,17 @@ ${rerunExportCss()}
             return arms > 0 ? arms : 0;
         }
 
-        function planRunDays(selectionKey, { method, hypothesis = 'two-sided', metric, mde, alpha, power = POWER_PLAN_TARGET }, entryKey = null) {
+        function planRunDays(selectionKey, { method, hypothesis = 'two-sided', metric, mde, margin, alpha, power = POWER_PLAN_TARGET }, entryKey = null) {
+            // Non-inferiority: sized on the gap from −margin to the lift (the
+            // standard power for "not worse", as in the planner), shown in the pill.
+            const ni = hypothesis === 'non-inferiority';
+            const size = ni ? mde + margin : mde;
             const { experiment, item } = powerPlanSubject(selectionKey);
             if (!experiment) return { error: 'test not loaded' };
             const perDay = samplePerDay(experiment);
             if (!perDay) return { error: 'needs the test’s start and end dates for its traffic' };
-            if (!(mde > 0) || !(alpha > 0 && alpha < 1)) return { error: 'set an MDE above 0 and an alpha between 0 and 1' };
+            if (ni && !(margin >= 0)) return { error: 'set a margin of 0 or more' };
+            if (!(size > 0) || !(alpha > 0 && alpha < 1)) return { error: 'set an MDE above 0 and an alpha between 0 and 1' };
             if (!(power >= 50 && power <= 99)) return { error: 'set a power between 50% and 99%' };
             const { type, base, cv, label } = powerPlanMetric(experiment, item, metric);
             if (!type) return { error: 'this test has no secondary metric' };
@@ -6817,18 +6949,28 @@ ${rerunExportCss()}
             const powerFor = days => {
                 const n = pooled + Math.round(perDay * days);
                 return method === 'fixed'
-                    ? recalculatePower(n, type, mde, base, cv, testAlpha)
-                    : recalculateSequentialPower(n, type, mde, base, cv, method, Math.max(1, Math.round(days)), testAlpha);
+                    ? recalculatePower(n, type, size, base, cv, testAlpha)
+                    : recalculateSequentialPower(n, type, size, base, cv, method, Math.max(1, Math.round(days)), testAlpha);
             };
             if (powerFor(1) == null) return { error: 'needs the metric’s base rate (binary) or spread (continuous)' };
             if (pooled && powerFor(0) >= power) return { days: 0, perDay, visitors: 0, pooled, type, base, cv, label };
-            if (powerFor(POWER_PLAN_MAX_DAYS) < power) return { error: 'over 10 years at this traffic: try a larger MDE or a looser alpha', perDay };
+            if (powerFor(POWER_PLAN_MAX_DAYS) < power) return { error: `over 10 years at this traffic: try a larger MDE or a looser alpha`, perDay };
             let lo = 1, hi = POWER_PLAN_MAX_DAYS;
             while (lo < hi) {
                 const mid = Math.floor((lo + hi) / 2);
                 if (powerFor(mid) >= power) hi = mid; else lo = mid + 1;
             }
-            return { days: lo, perDay, visitors: Math.round(perDay * lo), pooled, type, base, cv, label };
+            // The run is whole days; the sample is exact: the fewest new
+            // visitors that reach the power (within that last day).
+            const powerAtN = n => method === 'fixed'
+                ? recalculatePower(n, type, size, base, cv, testAlpha)
+                : recalculateSequentialPower(n, type, size, base, cv, method, lo, testAlpha);
+            let nLo = Math.max(1, Math.floor(perDay * (lo - 1))), nHi = Math.ceil(perDay * lo);
+            while (nLo < nHi) {
+                const mid = Math.floor((nLo + nHi) / 2);
+                if (powerAtN(pooled + mid) >= power) nHi = mid; else nLo = mid + 1;
+            }
+            return { days: lo, perDay, visitors: nLo, pooled, type, base, cv, label, gap: ni && margin > 0 ? size : null };
         }
 
         // What the plan is sized on: a conversion metric's control rate, or a
@@ -6897,7 +7039,7 @@ ${rerunExportCss()}
                 value: `${formatPlanNumber(fpPct)}%`,
                 level: band(fpPct, 2.5 + 1e-9, 10),
                 tip: ni
-                    ? `How often a change that is really ${plan.mde}% worse is still called non-inferior: α.${sequentialNote}`
+                    ? `How often a change that is really ${plan.margin}% worse is still called non-inferior: α.${sequentialNote}`
                     : `How often an idea that does nothing still comes out as a win: ${plan.hypothesis === 'two-sided' ? 'α/2 (a two-sided test, wins only)' : 'α (one-sided)'}.${sequentialNote}`
             }, {
                 // The power itself, short ("80% power"), banded by what it
@@ -6906,7 +7048,7 @@ ${rerunExportCss()}
                 value: `${Math.round(power * 100)}%`,
                 valueFirst: true,
                 level: band(fnPct, 20 + 1e-9, 50),
-                tip: `Misses a real ${plan.mde}% ${ni ? 'non-inferior result (a flat change)' : 'change'} ${Math.round(fnPct)}% of the time (the false negative rate, 1 − power). Smaller real effects are missed more often.`
+                tip: `${ni ? `Fails to show a real ${plan.mde}% lift is not worse than −${plan.margin}%` : `Misses a real ${plan.mde}% change`} ${Math.round(fnPct)}% of the time (the false negative rate, 1 − power). Smaller real effects are missed more often.`
             }];
         }
 
@@ -6972,10 +7114,8 @@ ${rerunExportCss()}
             }
             if (plan.hypothesis === 'superiority') scenario.tt = 's';
             if (plan.hypothesis === 'non-inferiority') {
-                // Sized on the margin with a flat true effect.
                 scenario.tt = 'ni';
-                scenario.ni = plan.mde;
-                if (scenario.t === 'b') scenario.l = 0; else scenario.e = 0;
+                scenario.ni = plan.margin;
             }
             if (plan.method === 'group') scenario.mt = 'sq';
             if (plan.method === 'msprt') scenario.mt = 'ms';
@@ -7048,7 +7188,9 @@ ${rerunExportCss()}
                 out.replaceChildren(
                     el('span', { class: 'rerun-plan-head', textContent: planUpTo(plan) + head }),
                     document.createTextNode(' '),
-                    el('span', { class: 'rerun-plan-detail', textContent: [days, `${compactVisitors(result.visitors)} ${result.pooled ? 'new visitors total' : 'total visitors'}`].filter(Boolean).join(' · ') }));
+                    el('span', { class: 'rerun-plan-detail', textContent: [days, `${compactVisitors(result.visitors)} ${result.pooled ? 'new visitors total' : 'total visitors'}`,
+                        // Non-inferiority's sizing, said out loud: lift + margin.
+                        result.gap ? `sized on a ${formatPlanNumber(result.gap)}% gap (${formatPlanNumber(plan.mde)}% lift + ${formatPlanNumber(plan.margin)}% margin)` : ''].filter(Boolean).join(' · ') }));
             }
             if (result.error) delete out.dataset.tip;
             else if (result.days === 0) out.dataset.tip = `The original’s ${result.pooled.toLocaleString('en-US')} visitors already gave ${plan.power ?? POWER_PLAN_TARGET}% power for a ${plan.mde}% change, and it wasn’t found: a rerun is for a smaller one.`;
@@ -7058,29 +7200,28 @@ ${rerunExportCss()}
             // Measured once on the page (a new plan is built before it's added).
             const fit = () => planEl.querySelectorAll('.rerun-plan-sentence select').forEach(fitSelectToChoice);
             if (planEl.isConnected) fit(); else requestAnimationFrame(fit);
-            // Edited: your figures, so the % change wears the black pill (as
-            // the row's Gain does).
-            planEl.classList.toggle('is-edited', !plan.recommended);
+            // A lift you typed (not the Rerun Lift) wears the black pill (as
+            // the row's Rerun Lift does).
+            planEl.classList.toggle('is-edited', !plan.recommended && plan.mde !== planDefaultLift(selectionKey, entryKey));
             // The read-only version (Export) says the settings in words.
             const settings = planEl.querySelector('.rerun-plan-settings');
             if (settings) {
                 // The % also opens the bar below; here it's said in full.
                 settings.textContent = [POWER_PLAN_METHODS[plan.method].label, hyp.label,
-                    `${plan.mde}% ${hyp.after} on ${result.label || 'the ' + plan.metric + ' metric'}`, `α ${plan.alpha}`,
+                    planEffectPhrase(plan, result.label || 'the ' + plan.metric + ' metric'), `α ${plan.alpha}`,
                     `${plan.power ?? POWER_PLAN_TARGET}% power`].join(' · ');
             }
             const effectEl = planEl.querySelector('.rerun-plan-effect');
             if (effectEl) {
-                const margin = plan.hypothesis === 'non-inferiority';
                 effectEl.hidden = Boolean(result.error);
-                effectEl.textContent = margin ? `−${plan.mde}%` : `${plan.mde}%`;
-                effectEl.dataset.tip = margin
-                    ? `Show ${result.label || 'the metric'} is not worse than −${plan.mde}%`
-                    : `Detect a ${plan.mde}% relative ${hyp.after} in ${result.label || 'the metric'}`;
+                effectEl.textContent = `${plan.mde}%`;
+                effectEl.dataset.tip = `Detect a ${plan.mde}% relative ${hyp.after} in ${result.label || 'the metric'}`
+                    + (plan.hypothesis === 'non-inferiority' ? `, not worse than −${plan.margin}%` : '');
             }
             // The method's and hypothesis's hints: tooltips on their own
             // dropdowns in the panel, a line of text in the Export.
-            const hypHint = plan.hypothesis === 'non-inferiority' ? 'Sized on the margin, assuming the change is flat.'
+            const hypHint = plan.hypothesis === 'non-inferiority' ? 'One-sided. Sized on the gap from −margin to the lift; ships if the lift clears −margin by the noise allowance.'
+                + (plan.margin === 0 ? ' A 0% margin is the same as “better only”.' : '')
                 : plan.hypothesis === 'superiority' ? 'One-sided: only a win counts.' : '';
             const hintEl = planEl.querySelector('.rerun-plan-hint');
             if (hintEl) hintEl.textContent = [POWER_PLAN_METHODS[plan.method].hint, hypHint].filter(Boolean).join(' ');
@@ -7115,7 +7256,7 @@ ${rerunExportCss()}
                 el('div', { class: 'rerun-plan-sentence' }, [
                     el('span', { class: 'tab-param-text rerun-plan-before', dataset: { part: 'lead' } }),
                     el('span', { class: 'tab-param-field', dataset: { part: 'mde' } }, [
-                        el('input', { type: 'number', class: 'tab-param-input rerun-plan-mde', min: '0.1', step: '0.5', value: String(plan.mde), 'aria-label': 'Lift or margin, %' }),
+                        el('input', { type: 'number', class: 'tab-param-input rerun-plan-mde', min: '0', step: '0.5', value: String(plan.mde), 'aria-label': 'Relative change, %' }),
                         el('span', { class: 'tab-param-suffix', textContent: '%' })
                     ]),
                     el('span', { class: 'tab-param-text rerun-plan-after', dataset: { part: 'after' } }),
@@ -7130,6 +7271,10 @@ ${rerunExportCss()}
                         Object.entries(POWER_PLAN_HYPOTHESES).map(([value, h]) =>
                             el('option', { value, textContent: h.label, selected: value === plan.hypothesis }))),
                     el('span', { class: 'tab-param-text', dataset: { part: 'than' }, textContent: 'than −' }),
+                    el('span', { class: 'tab-param-field', dataset: { part: 'margin' } }, [
+                        el('input', { type: 'number', class: 'tab-param-input rerun-plan-margin', min: '0', step: '0.5', value: String(plan.margin ?? planNiMargin(selectionKey)), 'aria-label': 'Non-inferiority margin, %' }),
+                        el('span', { class: 'tab-param-suffix', textContent: '%' })
+                    ]),
                     el('span', { class: 'tab-param-text', dataset: { part: 'withA' }, textContent: 'with a' }),
                     el('select', { class: 'tab-param-select rerun-plan-method', 'aria-label': 'Test method', dataset: { part: 'method' } },
                         Object.entries(POWER_PLAN_METHODS).map(([value, m]) =>
@@ -7182,7 +7327,7 @@ ${rerunExportCss()}
             if (!(cv > 0)) return null;
             const ni = plan.hypothesis === 'non-inferiority';
             const oneSided = plan.hypothesis !== 'two-sided';
-            const margin = ni ? plan.mde / 100 : 0;
+            const margin = ni ? plan.margin / 100 : 0;
             const days = `day ${result.days.toLocaleString('en-US')}`;
             const lift = x => formatLookLift(x).replace('-', '−');
             const worse = !oneSided ? '; below the same bar on the other side, it’s significantly worse' : '';
@@ -7210,9 +7355,9 @@ ${rerunExportCss()}
                 return {
                     head: 'Ship at end',
                     detail: `if lift > ${lift(bar)} · p < ${plan.alpha}`,
-                    sentence: `Ship if the lift is above ${lift(bar)} at ${days}${ni ? `, no worse than −${formatPlanNumber(plan.mde)}%` : ''} (p < ${plan.alpha}). Otherwise, don’t.`,
+                    sentence: `Ship if the lift is above ${lift(bar)} at ${days}${ni ? `, no worse than −${formatPlanNumber(plan.margin)}%` : ''} (p < ${plan.alpha}). Otherwise, don’t.`,
                     tip: (ni
-                        ? `Shipping needs the lift clear of the −${formatPlanNumber(plan.mde)}% margin by the noise allowance. `
+                        ? `Shipping needs the lift clear of the −${formatPlanNumber(plan.margin)}% margin by the noise allowance. `
                         : `The smallest lift that comes out significant at the planned sample: smaller than the ${formatPlanNumber(plan.mde)}% the plan is powered for${worse}. `)
                         + estimate
                 };
@@ -7242,7 +7387,7 @@ ${rerunExportCss()}
                 seFinal: cv * Math.sqrt(2 / maxPerGroup),
                 maxPerGroup,
                 dailyPerGroup: result.perDay / 2,
-                margin: plan.hypothesis === 'non-inferiority' ? plan.mde / 100 : 0,
+                margin: plan.hypothesis === 'non-inferiority' ? plan.margin / 100 : 0,
                 pFactor: oneSided ? 1 : 2
             });
         }
@@ -7311,14 +7456,14 @@ ${rerunExportCss()}
             refreshRerunTimeFor(selectionKey);
         }
 
-        // A plan edit or reset updates the row's Gain figure, and on the All
+        // A plan edit or reset updates the row's Rerun Lift, and on the All
         // tab the "In ~4 weeks" under it (the order waits for the next sort).
         function refreshRerunTimeFor(selectionKey) {
             if (!selectionKey) return;
             tableBody.querySelectorAll('tr[data-selection-key]').forEach(row => {
                 if (row.dataset.selectionKey !== selectionKey) return;
                 const state = rowRerunState(row);
-                applyPlanToGain(row, state.instanceId || state.openEntryId || draftEntryKey(selectionKey));
+                applyPlanToRerunLift(row, state.instanceId || state.openEntryId || draftEntryKey(selectionKey));
                 const viewRow = getActiveTabType() === 'all' && !row.dataset.instanceId
                     && view.rows.find(v => v.selectionKey === selectionKey);
                 if (viewRow && row.classList.contains('highlighted-row')) addRerunValueLine(row, viewRow);
@@ -7336,12 +7481,36 @@ ${rerunExportCss()}
             const planEl = e.target.closest('.rerun-plan');
             if (!planEl || !e.target.closest('.rerun-plan-sentence')) return;
             const plan = powerPlanStateFor(planEl.dataset.entryKey, planEl.dataset.selectionKey);
+            // An erased number (% change, power, α): wait while it's empty, and
+            // on leaving it put back the recommended figure (a full Reset when
+            // nothing else differs, so the plan reads as recommended again).
+            const erasable = { 'rerun-plan-mde': 'mde', 'rerun-plan-margin': 'margin', 'rerun-plan-power': 'power', 'rerun-plan-alpha': 'alpha' };
+            const erasedKey = erasable[[...e.target.classList].find(c => c in erasable)];
+            if (erasedKey && e.target.value.trim() === '') {
+                if (e.type !== 'change') return;
+                const reco = recommendPowerPlan(planEl.dataset.selectionKey, planEl.dataset.entryKey);
+                if (['method', 'hypothesis', 'metric', 'mde', 'margin', 'alpha', 'power'].every(k => k === erasedKey || plan[k] === reco[k])) {
+                    resetPowerPlan(planEl);
+                    return;
+                }
+                e.target.value = String(erasedKey === 'margin' ? planNiMargin(planEl.dataset.selectionKey)
+                    : erasedKey === 'mde' ? planDefaultLift(planEl.dataset.selectionKey, planEl.dataset.entryKey) : reco[erasedKey]);
+            }
             plan.recommended = false;
             const reset = planEl.querySelector('.rerun-plan-reset');
             if (reset) reset.hidden = false;
             if (e.target.matches('.rerun-plan-method')) plan.method = e.target.value;
             if (e.target.matches('.rerun-plan-metric')) plan.metric = e.target.value;
-            if (e.target.matches('.rerun-plan-hypothesis')) plan.hypothesis = e.target.value;
+            if (e.target.matches('.rerun-plan-hypothesis')) {
+                plan.hypothesis = e.target.value;
+                // Non-inferiority adds a margin (the ship bar); the MDE stays.
+                if (plan.hypothesis === 'non-inferiority' && !(plan.margin >= 0)) {
+                    plan.margin = planNiMargin(planEl.dataset.selectionKey);
+                    const input = planEl.querySelector('.rerun-plan-margin');
+                    if (input) input.value = String(plan.margin);
+                }
+            }
+            if (e.target.matches('.rerun-plan-margin')) plan.margin = parseFloat(e.target.value);
             if (e.target.matches('.rerun-plan-mde')) plan.mde = parseFloat(e.target.value);
             if (e.target.matches('.rerun-plan-alpha')) plan.alpha = parseFloat(e.target.value);
             if (e.target.matches('.rerun-plan-power')) plan.power = parseFloat(e.target.value);
@@ -8642,6 +8811,14 @@ Judged at the Alpha set above (${ALPHA}): a looser alpha misses fewer real effec
         const alphaInput = document.getElementById('alphaInput');
         const savedAlpha = readStored(ALPHA_KEY);
         if (savedAlpha !== null) alphaInput.value = savedAlpha;
+
+        const mdePriorToggle = document.getElementById('mdePriorToggle');
+        mdePriorToggle.checked = mdeAsPrior;
+        mdePriorToggle.addEventListener('change', () => {
+            mdeAsPrior = mdePriorToggle.checked;
+            writeStored(MDE_PRIOR_KEY, mdeAsPrior ? '1' : '0');
+            refreshUI(experimentsData, { keepPage: true });
+        });
 
         appliedStatsInputs = `${mdeInput.value}|${alphaInput.value}`;
         liveStatsInput(mdeInput, v => v > 0);

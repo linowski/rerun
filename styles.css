@@ -18,7 +18,7 @@
     --text-muted: #555;
     --text-subtle: #888;
     /* Small sub-labels under the table's figures (per day, run length, arm
-       counts, reach, gain notes, p-value notes): one grey, a step darker. */
+       counts, reach, rerun lift notes, p-value notes): one grey, a step darker. */
     --text-sublabel: #666;
     --text-faint: #999;
     --border: #e0e0e0;
@@ -226,6 +226,33 @@ h1 {
 .mde-suffix {
     font-size: 14px;
     color: var(--text-subtle);
+}
+
+/* MDE as the Rerun Lift's prior: a small checkbox hanging under the MDE input,
+   out of the flow like the method note. */
+.mde-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.mde-prior-toggle {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #0066cc;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mde-prior-toggle input {
+    margin: 0;
 }
 
 .search-box {
@@ -870,7 +897,7 @@ td {
 }
 
 /* A row's headline figures share one line: each cell's first line of text
-   sits on the row's baseline (name, gain, metrics, p-value and power pills),
+   sits on the row's baseline (name, rerun lift, metrics, p-value and power pills),
    rather than each block being centred on its own height. */
 tbody > tr > td {
     vertical-align: baseline;
@@ -1802,23 +1829,23 @@ th.col-method {
     gap: 2px;
 }
 
-/* Anticipated gain: the shrunk lift a rerun can expect, a size up from the
+/* Anticipated rerunLift: the shrunk lift a rerun can expect, a size up from the
    metric beside it, with the exaggeration it was divided by under it. */
-th.col-gain,
-td.col-gain {
+th.col-rerun-lift,
+td.col-rerun-lift {
     text-align: right;
     padding-left: 8px;
     padding-right: 16px;
 }
 
-.gain-container {
+.rerun-lift-container {
     display: inline-flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 2px;
 }
 
-.gain-value {
+.rerun-lift-value {
     font-size: 20px;
     font-weight: 700;
     line-height: 1.1;
@@ -1827,18 +1854,18 @@ td.col-gain {
 }
 
 /* Your figure, edited in the plan: the black pill its input field wears. */
-.gain-container.is-edited .gain-value {
+.rerun-lift-container.is-edited .rerun-lift-value {
     padding: 3px 8px;
     border-radius: 6px;
     background-color: var(--text-strong);
     color: var(--surface);
 }
 
-.gain-value:empty {
+.rerun-lift-value:empty {
     display: none;
 }
 
-.gain-label {
+.rerun-lift-label {
     font-size: 11px;
     color: var(--text-sublabel);
     white-space: nowrap;
@@ -1859,8 +1886,8 @@ td.col-gain {
     accent-color: var(--accent);
 }
 
-/* All tab: how long a rerun needs to confirm the gain. */
-.gain-rerun {
+/* All tab: how long a rerun needs to confirm the lift. */
+.rerun-lift-time {
     margin-top: 2px;
     font-size: 11px;
     color: var(--text-sublabel);
@@ -2664,9 +2691,9 @@ tr.sub-row.highlighted-row .sub-row-name {
     padding: 8px 4px;
 }
 
-/* The % change is the row's Gain figure (one number), so it looks like it:
+/* The % change is the row's Rerun Lift (one number), so it looks like it:
    20px bold, wide enough for "12.5"; once the plan is edited, the same black
-   pill the Gain then wears. */
+   pill the Rerun Lift then wears. */
 .rerun-plan-sentence .tab-param-input.rerun-plan-mde {
     width: 68px;
     padding: 2px 4px;
@@ -4126,8 +4153,13 @@ tr.row-declined td.signal-on::before {
         align-items: flex-start;
     }
 
-    .method-note {
+    .method-note,
+    .mde-prior-toggle {
         position: static;
+    }
+
+    .mde-wrap {
+        flex-wrap: wrap;
     }
 
     h1 {
